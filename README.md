@@ -1,3 +1,5 @@
+> This is a customised copy of [career-ops](https://github.com/career-ops-hq/career-ops) by [santifer](https://santifer.io), with [career-ops-ui](https://github.com/Fighter90/career-ops-ui) by Fighter90 in `web-ui/`. What I added is described in [personal/README.md](personal/README.md).
+
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/wordmark-dark.svg"><img src="docs/wordmark-light.svg" alt="career-ops" width="250" height="56"></picture></p>
 
 <p align="center">The open-source AI job search agent.</p>
