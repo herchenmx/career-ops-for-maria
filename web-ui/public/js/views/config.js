@@ -564,6 +564,7 @@ Router.register('config', async () => {
   window.addEventListener('hashchange', onConfigHashChange);
   __configVisitCleanup = detachConfigListeners;
   refreshApiSummary();
+  const hostedSite = !['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
   const apiPanel = c('div', { className: 'card' }, [
     apiSummary,
     // v1.55.0 — clarify the CLI-agnostic parent vs the headless
@@ -575,8 +576,15 @@ Router.register('config', async () => {
     renderGroup('core',     FIELDS.filter((f) => groupOf(f.key) === 'core'),     { forceVisible: true }),
     renderGroup('runtime',  FIELDS.filter((f) => groupOf(f.key) === 'runtime'),  { forceVisible: true }),
     renderGroup('regional', FIELDS.filter((f) => groupOf(f.key) === 'regional')),
+    // Customised copy: on the hosted site these settings only reach the
+    // server's .env, which is lost on restart, so there is no Save button.
+    hostedSite ? c('div', { className: 'card callout callout--warn', style: { marginBottom: '14px' } }, [
+      c('strong', null, 'Saving is turned off on this website'),
+      c('p', { style: { margin: '6px 0 0', fontSize: '14px' } },
+        'Changes made here would be lost when the server restarts. To change the model, ask Claude Code to edit render.yaml. To change an API key, use the Render dashboard.'),
+    ]) : null,
     c('div', { className: 'flex gap-3' }, [
-      c('button', {
+      hostedSite ? null : c('button', {
         className: 'btn btn-primary',
         onClick: (e) => save(e.currentTarget),
       }, '💾 ' + t('common.save', 'Save')),
