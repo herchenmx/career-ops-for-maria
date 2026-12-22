@@ -5,8 +5,8 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 const { APP_PASSWORD, PORT = '10000', UPSTREAM_PORT = '4317', SYNC_STATUS_FILE = '/tmp/sync-status' } = process.env;
-if (!APP_PASSWORD || APP_PASSWORD.length < 16) {
-  console.error('APP_PASSWORD must be set and at least 16 characters long.');
+if (!APP_PASSWORD || APP_PASSWORD.length < 15) {
+  console.error('APP_PASSWORD must be set and at least 15 characters long.');
   process.exit(1);
 }
 const digest = (s) => createHash('sha256').update(s).digest();
