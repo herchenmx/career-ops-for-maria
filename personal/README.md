@@ -11,6 +11,19 @@ Visit the Render address and sign in (any username, the `APP_PASSWORD`). Render 
 `deploy/Dockerfile` as described in `render.yaml` and redeploys on every commit to `main`.
 Saves are pushed to the private repo within seconds; it is pulled every minute.
 
+## What each file does
+| File | Purpose |
+|---|---|
+| `render.yaml` | Render Blueprint: service `career-ops`, Docker, free plan, Frankfurt, deploys on each commit |
+| `deploy/Dockerfile`, `deploy/start.sh` | Build the server; fetch the private repo, link the files, start everything |
+| `deploy/gate.mjs` | Password gate (any username, `APP_PASSWORD` of at least 15 characters) and a red warning bar if saving fails |
+| `deploy/sync.sh` | Commits and pushes web changes to the private repo every 5 seconds; pulls every 60 seconds |
+| `personal/link.sh` | Links personal files into the private repo |
+| `personal/session-start.sh`, `.claude/settings.json` | Set up Claude Code cloud sessions |
+| `.githooks/pre-commit` | Blocks personal files from this public repo |
+
+Settings saved on the web UI's config page stay on the server only and are lost on restart.
+
 ## Change something
 Use a Claude Code cloud session with both this repository and the private one attached.
 
