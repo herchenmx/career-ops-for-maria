@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 cd "$(dirname "$0")/.."
-git -C ../career-ops-tracker pull -q --rebase || echo "could not pull private data"
+git -C ../career-ops-tracker -c commit.gpgsign=false pull -q --rebase || echo "could not pull private data"
 bash personal/link.sh
 setsid nohup bash personal/autosave.sh > /tmp/autosave.log 2>&1 &
 # The port is private. This lets the web UI accept its own forwarded address.
