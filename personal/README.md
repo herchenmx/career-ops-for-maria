@@ -36,3 +36,15 @@ Merge it with a merge commit (not squash), or the next update cannot tell what i
     git subtree pull --prefix=web-ui https://github.com/Fighter90/career-ops-ui.git main
 
 Do not use `update-system.mjs apply`.
+
+## Local changes to upstream files
+Check these when an update conflicts, and re-apply them if the update overwrote them.
+Add a line whenever an upstream file is changed.
+
+| File | Change | Why, and how to check |
+|---|---|---|
+| `web-ui/public/js/views/config.js` | On any host other than localhost, the "API Keys & runtime" tab shows a notice instead of the Save button (`hostedSite`) | Settings saved there are lost on restart. Check: on the website, that tab has no Save button |
+| `CLAUDE.md` | "This customised copy" section | Instructions for Claude sessions |
+| `README.md` | Note at the top saying this is a customised copy | Attribution |
+
+All other additions are new files (`deploy/`, `personal/`, `.githooks/`, `.claude/settings.json`, `render.yaml`).
