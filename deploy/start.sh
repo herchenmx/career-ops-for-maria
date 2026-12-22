@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Server start: fetch the private data, then run saving, the web UI and the password gate.
+set -uo pipefail
+CODE="$(cd "$(dirname "$0")/.." && pwd)"
+: "${APP_PASSWORD:?set APP_PASSWORD}"
+export PERSONAL_DATA_DIR="${PERSONAL_DATA_DIR:-$HOME/career-ops-tracker}"
+TRACKER_URL="${TRACKER_URL:-https://github.com/${TRACKER_REPO:-herchenmx/career-ops-tracker}.git}"
+
+# Git reads the token from the environment; it is never written to disk or a URL.
+if [ -n "${TRACKER_TOKEN:-}" ]; then
+  export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=credential.helper
+  export GIT_CONFIG_VALUE_0='!f() { echo username=x-access-token; echo "password=$TRACKER_TOKEN"; }; f'
+fi
+export GIT_TERMINAL_PROMPT=0
+export GIT_AUTHOR_NAME="career-ops server" GIT_AUTHOR_EMAIL="server@users.noreply.github.com"
+export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+
+[ -d "$PERSONAL_DATA_DIR/.git" ] || git clone -q "$TRACKER_URL" "$PERSONAL_DATA_DIR" \
+  || { echo "Could not download the private data repo. Check TRACKER_TOKEN." >&2; exit 1; }
+bash "$CODE/personal/link.sh" || exit 1
+
+bash "$CODE/deploy/sync.sh" loop & SYNC=$!
+HOSTS="${RENDER_EXTERNAL_HOSTNAME:-}${EXTRA_HOST:+,$EXTRA_HOST}"
+# The web UI only listens inside the server and never sees the password or token.
+env -u APP_PASSWORD -u TRACKER_TOKEN -u GIT_CONFIG_COUNT \
+  ALLOWED_HOSTS="$HOSTS" CAREER_OPS_ROOT="$CODE" HOST=127.0.0.1 PORT=4317 \
+  node "$CODE/web-ui/server/index.mjs" & WEB=$!
+env -u TRACKER_TOKEN -u GIT_CONFIG_COUNT node "$CODE/deploy/gate.mjs" & GATE=$!
+
+shutdown() {
+  kill $WEB $GATE $SYNC 2>/dev/null; wait $SYNC 2>/dev/null
+  bash "$CODE/deploy/sync.sh" once
+  exit "${1:-0}"
+}
+trap 'shutdown 0' TERM INT
+wait -n $WEB $GATE $SYNC
+shutdown 1

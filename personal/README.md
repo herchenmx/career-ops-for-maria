@@ -2,13 +2,14 @@
 
 A copy of [career-ops](https://github.com/career-ops-hq/career-ops) with
 [career-ops-ui](https://github.com/Fighter90/career-ops-ui) in `web-ui/`, set up to run
-in GitHub Codespaces and Claude Code cloud sessions. Both are by their original authors
+on Render, with changes made in Claude Code cloud sessions. Both are by their original authors
 under the MIT licence (see `LICENSE` and `web-ui/LICENSE`). Personal files are kept in a
 separate private repository.
 
 ## Use the web UI
-Start the codespace at https://github.com/codespaces, then open port 4317 (Ports tab).
-Logs: `/tmp/web-ui.log`, `/tmp/autosave.log`.
+Visit the Render address and sign in (any username, the `APP_PASSWORD`). Render builds
+`deploy/Dockerfile` as described in `render.yaml` and redeploys on every commit to `main`.
+Saves are pushed to the private repo within seconds; it is pulled every minute.
 
 ## Change something
 Use a Claude Code cloud session with both this repository and the private one attached.
