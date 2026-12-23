@@ -8,7 +8,8 @@ separate private repository.
 
 ## Use the web UI
 Visit the Render address and sign in (any username, the `APP_PASSWORD`). Render builds
-`deploy/Dockerfile` as described in `render.yaml` and redeploys on every commit to `main`.
+`deploy/Dockerfile` as described in `render.yaml` and redeploys on each commit to `main`,
+except commits that change only the files under `buildFilter` in `render.yaml`.
 Saves are pushed to the private repo within seconds; it is pulled every minute.
 
 ## What each file does
