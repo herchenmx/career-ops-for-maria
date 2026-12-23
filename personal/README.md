@@ -47,5 +47,7 @@ Add a line whenever an upstream file is changed.
 | `web-ui/public/js/views/config.js` | On any host other than localhost, the "API Keys & runtime" tab shows a notice instead of the Save button (`hostedSite`) | Settings saved there are lost on restart. Check: on the website, that tab has no Save button |
 | `CLAUDE.md` | "This customised copy" section | Instructions for Claude sessions |
 | `README.md` | Note at the top saying this is a customised copy | Attribution |
+| `.github/workflows/codeql.yml` | All three CodeQL steps on v4.39.7 (ahead of upstream) | The parts must be on one version. Keep the newer version on conflict |
+| `Dockerfile`, `tests/cv-visual/Dockerfile` | Playwright 1.66.1 (ahead of upstream) | Must match `package.json`. Check: `node test-all.mjs` reports the pins as matching |
 
 All other additions are new files (`deploy/`, `personal/`, `.githooks/`, `.claude/settings.json`, `render.yaml`).
