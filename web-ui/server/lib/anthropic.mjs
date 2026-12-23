@@ -105,6 +105,10 @@ export async function runAnthropic(prompt, opts = {}) {
         // CAR-229 — scoring-step temperature pinning; CAR-429 — models that
         // reject the field must not receive it.
         ...(opts.temperature !== undefined && modelAcceptsTemperature(model) ? { temperature: opts.temperature } : {}),
+        // claude-sonnet-5-5 thinks before answering unless told not to, and
+        // that counts against max_tokens (2000 for the scoring step).
+        // `between_tools` turns it off; other models reject the value.
+        ...(model === 'claude-sonnet-5-5' ? { thinking: { type: 'between_tools' } } : {}),
         messages: [{ role: 'user', content }],
       }),
     });

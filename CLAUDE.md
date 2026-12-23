@@ -19,4 +19,4 @@ Pending features and patches are listed in `BACKLOG.md` in the private `career-o
 - NEVER try to access the live Render website (no curl, no browser, no fetch). It is password protected and you cannot get in. Test locally instead. To see whether a deploy succeeded, use the read-only Render API (`api.render.com`), and ask the owner to check the live pages.
 - Take in upstream changes with merge commits, never squash. Never run `update-system.mjs apply`.
 - Keep non-secret server settings in `render.yaml`. Secrets are entered in Render's dashboard, never committed.
-- `ANTHROPIC_MODEL` stays `claude-sonnet-4-6`: the web UI sends `temperature`, which newer models reject. Do not change the model without fixing that.
+- `ANTHROPIC_MODEL` is `claude-sonnet-5-5`, a model the web UI lists as supported. `web-ui/server/lib/anthropic.mjs` turns its up-front thinking off (a local change; see `personal/README.md`). Before changing the model, check the token limits and what the new model accepts.
