@@ -7,6 +7,15 @@ services:
     dockerfilePath: ./deploy/Dockerfile
     dockerContext: .
     autoDeployTrigger: commit
+    # Commits that change only these files do not redeploy.
+    buildFilter:
+      ignoredPaths:
+        - CLAUDE.md
+        - README.md
+        - personal/README.md
+        - .github/**
+        - tests/**
+        - web-ui/tests/**
     healthCheckPath: /healthz
     envVars:
       - key: APP_PASSWORD
