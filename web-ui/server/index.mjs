@@ -12,6 +12,7 @@
  *   HOST       (default 127.0.0.1)
  *   GEMINI_API_KEY   forwarded to gemini-eval.mjs if present
  */
+import { path as projPath } from './lib/paths.mjs';
 import express from 'express';
 import { fileURLToPath } from 'node:url';
 import { resolve, dirname } from 'node:path';
@@ -498,6 +499,7 @@ export function createApp() {
   // everything else falls through untouched.
   app.use(bundleCompressionMiddleware({ publicDir: PUBLIC_DIR }));
   app.use('/vendor/leaflet', express.static(LEAFLET_DIST));
+  app.use('/cv-fonts', express.static(projPath('fonts')));
   app.use(express.static(PUBLIC_DIR, {
     setHeaders: (res, filePath) => {
       if (/\.(?:js|mjs|css|html)$/i.test(filePath)) {

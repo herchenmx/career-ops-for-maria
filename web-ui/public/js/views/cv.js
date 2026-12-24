@@ -21,21 +21,6 @@ let cvGuardDetach = null;
 Router.register('cv', async () => {
   const c = UI.el;
   const t = (k, f) => I18n.t(k, f);
-  // F-V54-A (v1.54.1) — a CV markdown's own `# Name` rendered as a
-  // SECOND top-level <h1> beside the page-title <h1>CV</h1> (WCAG 1.3.1
-  // Info & Relationships / 2.4.6 Headings). Shift every preview heading
-  // down one level (h1→h2 … h5→h6, h6→role=heading aria-level=7) so the
-  // page keeps exactly one <h1>. Scoped to cv.js on purpose: UI.md is
-  // shared by help/reports/deep/evaluate which each manage headings
-  // their own way (help strips article h1s + builds its TOC from h2).
-  const cvMd = (src) => UI.md(src || '')
-    .replace(/<h6\b([^>]*)>/g, '<div role="heading" aria-level="7"$1>')
-    .replace(/<\/h6>/g, '</div>')
-    .replace(/<h5\b/g, '<h6').replace(/<\/h5>/g, '</h6>')
-    .replace(/<h4\b/g, '<h5').replace(/<\/h4>/g, '</h5>')
-    .replace(/<h3\b/g, '<h4').replace(/<\/h3>/g, '</h4>')
-    .replace(/<h2\b/g, '<h3').replace(/<\/h2>/g, '</h3>')
-    .replace(/<h1\b/g, '<h2').replace(/<\/h1>/g, '</h2>');
   const data = await API.get('/api/cv');
   // CAR-20 (v1.243.0) — restore an unsaved-edit buffer across re-renders
   // (guard-Cancel rewind, language switch). The server copy stays the
@@ -196,7 +181,7 @@ Router.register('cv', async () => {
         // dispatch one so the Save button's dirty-state indicator fires.
         ta.dispatchEvent(new Event('input', { bubbles: true }));
         const p = document.getElementById('cv-preview');
-        if (p) p.innerHTML = cvMd(payload.markdown);
+        if (p) CvPreview.update(p, payload.markdown);
         UI.toast(t('cv.uploadDone', 'Loaded') +
           ` ${file.name} (${payload.converter}) — ` + t('cv.reviewSave', 'review, then Save'),
           'success');
@@ -218,8 +203,8 @@ Router.register('cv', async () => {
         // user's name in the preview "owned the visual space"; v1.58.3
         // QA confirmed the chip reads as a layout bug — the page-header
         // looks broken next to #/dashboard, #/help, etc. Single-<h1>
-        // invariant still holds (F-V54-A: cvMd shifts the user's own
-        // `# Name` heading to <h2>, so this stays the page's only H1).
+        // invariant still holds (F-V54-A: the preview is an iframe, so the
+        // CV's own `# Name` is not a second H1 of this page).
         // We just stop styling it as a chip.
         HelpHint.title(t('cv.title'), 'help.hint.cvEditor'),
         c('p', { className: 'page-subtitle' }, t('cv.subtitle')),
@@ -381,7 +366,7 @@ Router.register('cv', async () => {
         c('h3', { className: 'section-title' }, t('cv.preview')),
         // CAR-58 (v1.246.0) — the rendered CV is LTR content (same contract as
         // the editor pane); dir keeps punctuation from jumping lines in RTL.
-        c('div', { className: 'card md', id: 'cv-preview', dir: 'ltr', html: cvMd(data.markdown || '') }),
+        CvPreview.create(data.markdown || ''),
       ]),
     ]),
 
@@ -392,7 +377,7 @@ Router.register('cv', async () => {
   // prototype (would conflict with any future library defining `.also`).
   ta.addEventListener('input', () => {
     const p = root.querySelector('#cv-preview');
-    p.innerHTML = cvMd(ta.value);
+    CvPreview.update(p, ta.value);
   });
   // Lazy-load the PDF list so the page first paint isn't blocked.
   loadPdfList();

@@ -15,6 +15,7 @@
  *   GET /api/output/pdfs         → list { name, size, mtime }[]
  *   GET /api/output/pdfs/:name   → download (attachment); `?inline=1` → inline preview (D-5)
  */
+import { cvDocument } from '../cv-markdown.mjs';
 import { existsSync, readdirSync, statSync, readFileSync, writeFileSync, renameSync, mkdirSync, unlink } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
@@ -256,7 +257,7 @@ export function registerRunnerRoutes(app) {
     // Use the H1 (first non-empty heading) as the rendered <title>; fall
     // back to "CV" so the PDF metadata is always populated.
     const firstHeading = (md.match(/^#\s+(.+)$/m) || [, 'CV'])[1].trim();
-    const html = cvMarkdownToHtml(md, firstHeading);
+    const html = cvDocument(md, firstHeading);
     // The CV keeps the parent's fact check — it is exactly what it guards.
     streamGeneratePdf(res, { slug: 'cv', html, format: req.query.format, skipFactCheck: false });
   });
