@@ -22,9 +22,10 @@
     frame.srcdoc = html;
   }
   window.CvPreview = {
-    create(markdown) {
+    create(markdown, { id, dir }) {
       const box = document.createElement('div');
-      box.id = 'cv-preview';
+      box.id = id;
+      box.dir = dir;
       box.className = 'card';
       Object.assign(box.style, { padding: '0', overflow: 'hidden', background: '#fff' });
       const frame = document.createElement('iframe');
@@ -39,7 +40,8 @@
     },
     update(box, markdown) {
       clearTimeout(timer);
-      timer = setTimeout(() => load(box, markdown).catch(() => {}), 400);
+      // 1s of idle before redrawing keeps typing under the 60/min write limit.
+      timer = setTimeout(() => load(box, markdown).catch(() => {}), 1000);
     },
   };
 })();

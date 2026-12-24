@@ -366,7 +366,7 @@ Router.register('cv', async () => {
         c('h3', { className: 'section-title' }, t('cv.preview')),
         // CAR-58 (v1.246.0) — the rendered CV is LTR content (same contract as
         // the editor pane); dir keeps punctuation from jumping lines in RTL.
-        CvPreview.create(data.markdown || ''),
+        CvPreview.create(data.markdown || '', { id: 'cv-preview', dir: 'ltr' }),
       ]),
     ]),
 

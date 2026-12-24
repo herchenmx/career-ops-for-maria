@@ -50,7 +50,7 @@ export function registerContentRoutes(app) {
     res.json({ markdown: readFileSync(PATHS.cv, 'utf8') });
   });
 
-  app.post('/api/cv/preview', async (req, res) => {
+  app.post('/api/cv/preview', writeRateLimit(), async (req, res) => {
     const markdown = req.body?.markdown;
     if (typeof markdown !== 'string') return res.status(400).json({ error: 'markdown is required' });
     try {
