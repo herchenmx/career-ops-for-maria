@@ -190,6 +190,16 @@ function canonicalWorkspaceRoot() { return refreshRootCache().canonical; }
  * @returns {string} absPath unchanged when contained.
  * @throws {Error} when the canonical path escapes the tracker workspace.
  */
+// output/ may be a link into a separate data folder: its real target is allowed.
+function isInsideLinkedOutput(root, canonical) {
+  try {
+    const rel = relative(realpathSync(join(root, 'output')), canonical);
+    return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+  } catch {
+    return false;
+  }
+}
+
 function assertInsideWorkspace(absPath, label) {
   let probe = absPath;
   const tail = [];
@@ -216,7 +226,7 @@ function assertInsideWorkspace(absPath, label) {
   }
   const workspace = canonicalWorkspaceRoot();
   const rel = relative(workspace, canonical);
-  if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) {
+  if ((rel === '' || rel.startsWith('..') || isAbsolute(rel)) && !isInsideLinkedOutput(workspace, canonical)) {
     // #3162: an intermittent macOS-CI-only hit of this branch happens on paths
     // that are lexically inside the sandbox, and canonicalization SUCCEEDS
     // before it. Print both sides so the next occurrence names the disagreeing
@@ -1618,7 +1628,8 @@ export function isWorkspaceOutputPath(pathValue, rootDir = currentWorkspaceRoot(
     const canonicalRoot = realpathSync(root);
     const canonicalAnchor = realpathSync(nearestExistingPath(candidate));
     const canonical = relative(canonicalRoot, canonicalAnchor);
-    return canonical === '' || (canonical !== '..' && !canonical.startsWith(`..${sep}`) && !isAbsolute(canonical));
+    return canonical === '' || (canonical !== '..' && !canonical.startsWith(`..${sep}`) && !isAbsolute(canonical))
+      || isInsideLinkedOutput(root, canonicalAnchor);
   } catch {
     return false;
   }

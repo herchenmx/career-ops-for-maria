@@ -50,5 +50,6 @@ Add a line whenever an upstream file is changed.
 | `.github/workflows/codeql.yml` | All three CodeQL steps on v4.39.7 (ahead of upstream) | The parts must be on one version. Keep the newer version on conflict |
 | `Dockerfile`, `tests/cv-visual/Dockerfile` | Playwright 1.66.1 (ahead of upstream) | Must match `package.json`. Check: `node test-all.mjs` reports the pins as matching |
 | `web-ui/server/lib/anthropic.mjs` | Sends `thinking: {type: 'between_tools'}` for `claude-sonnet-5-5`. **Re-apply after upstream merges** unless upstream handles it | Thinking could use up the 2000-token scoring limit. Check: one evaluation returns a score |
+| `generate-pdf.mjs` | Also allows writing to where `output/` links to (`isInsideLinkedOutput`, used by both folder checks). **Re-apply after upstream merges** unless upstream handles it | On the server `output/` links into the private repo, so PDFs were refused. Check: Generate PDF works on the website |
 
 All other additions are new files (`deploy/`, `personal/`, `.githooks/`, `.claude/settings.json`, `render.yaml`).
