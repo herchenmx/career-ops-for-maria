@@ -19,6 +19,7 @@ import { readFileSync, existsSync, readdirSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import yaml from 'js-yaml';
 import { PATHS, path as projPath } from '../paths.mjs';
+import { cvPreview } from '../cv-markdown.mjs';
 import { withFileLock, atomicWrite } from '../file-lock.mjs';
 import { stripDangerousMarkdown, sanitizePathName } from '../security.mjs';
 import { writeRateLimit } from '../rate-limit.mjs';
@@ -47,6 +48,16 @@ export function registerContentRoutes(app) {
     res.setHeader('Cache-Control', 'no-store');
     if (!existsSync(PATHS.cv)) return res.json({ markdown: '' });
     res.json({ markdown: readFileSync(PATHS.cv, 'utf8') });
+  });
+
+  app.post('/api/cv/preview', writeRateLimit(), async (req, res) => {
+    const markdown = req.body?.markdown;
+    if (typeof markdown !== 'string') return res.status(400).json({ error: 'markdown is required' });
+    try {
+      res.json(await cvPreview(markdown));
+    } catch {
+      res.status(500).json({ error: 'preview failed' });
+    }
   });
 
   app.put('/api/cv', writeRateLimit(), async (req, res) => {

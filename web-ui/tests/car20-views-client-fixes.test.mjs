@@ -403,9 +403,10 @@ test('CAR-20 [H] cv.js executed: decline-leave restores edits, confirm-leave dis
     icon: () => UI.el('button', { className: 'help-hint', type: 'button' }, '?'),
     close() {},
   };
-  new Function('window', 'document', 'Router', 'API', 'UI', 'I18n', 'HelpHint', 'location', 'navigator', CV)(
+  const CvPreview = { create: () => cvFakeEl('div'), update() {} };
+  new Function('window', 'document', 'Router', 'API', 'UI', 'I18n', 'HelpHint', 'location', 'navigator', 'CvPreview', CV)(
     windowStub, documentStub, Router, API, UI, I18n, HelpHint, location,
-    { clipboard: { writeText: async () => {} } });
+    { clipboard: { writeText: async () => {} } }, CvPreview);
   assert.ok(routes.cv, 'cv route registered');
 
   const findById = (node, id, out = []) => {
