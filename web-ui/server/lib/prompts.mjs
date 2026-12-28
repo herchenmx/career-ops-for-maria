@@ -251,6 +251,9 @@ export function bundleProjectContext(opts = {}) {
   const files = [
     { label: 'cv.md', path: PATHS.cv, kind: 'cv' },
     { label: 'config/profile.yml', path: PATHS.profile },
+    // The user's role targeting and framing notes. Without this the model is told
+    // to read modes/_profile.md but never receives it.
+    { label: 'modes/_profile.md', path: PATHS.modesProfile },
     // v1.93.0 (Epic 24) — the user's editable memory note: how they want the
     // assistant to work with them + preferences. Steering only — never a
     // source of new factual claims about their experience.
