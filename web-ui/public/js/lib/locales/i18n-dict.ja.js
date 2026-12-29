@@ -1881,6 +1881,7 @@ window.__I18N_DICT_JA = {
   'kanban.interviewAt': "面接日時",
   'kanban.status': "ステータス",
   'kanban.save': "保存",
+  'kanban.otherNotes': 'メモ欄のその他の内容（読み取り専用）',
   'kanban.saved': "トラッカーに保存しました",
   'kanban.saveFailed': "保存できませんでした — 取り消しました",
   'kanban.moveFailed': "カードを移動できませんでした — 取り消しました",

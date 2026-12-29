@@ -1880,6 +1880,7 @@ window.__I18N_DICT_PT_BR = {
   'kanban.interviewAt': "Horário da entrevista",
   'kanban.status': "Status",
   'kanban.save': "Salvar",
+  'kanban.otherNotes': 'Também na célula de notas (somente leitura)',
   'kanban.saved': "Salvo no tracker",
   'kanban.saveFailed': "Não foi possível salvar — revertido",
   'kanban.moveFailed': "Não foi possível mover o cartão — revertido",

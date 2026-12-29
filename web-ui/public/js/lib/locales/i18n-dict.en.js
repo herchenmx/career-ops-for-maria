@@ -1887,6 +1887,7 @@ window.__I18N_DICT_EN = {
   'kanban.interviewAt': "Interview time",
   'kanban.status': "Status",
   'kanban.save': "Save",
+  'kanban.otherNotes': 'Also in the Notes cell (read-only)',
   'kanban.saved': "Saved to the tracker",
   'kanban.saveFailed': "Could not save — reverted",
   'kanban.moveFailed': "Could not move the card — reverted",

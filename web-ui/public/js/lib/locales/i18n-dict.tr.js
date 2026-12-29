@@ -1882,6 +1882,7 @@ window.__I18N_DICT_TR = {
   'kanban.interviewAt': "Mülakat saati",
   'kanban.status': "Durum",
   'kanban.save': "Kaydet",
+  'kanban.otherNotes': 'Notlar hücresindeki diğer içerik (salt okunur)',
   'kanban.saved': "Tracker’a kaydedildi",
   'kanban.saveFailed': "Kaydedilemedi — geri alındı",
   'kanban.moveFailed': "Kart taşınamadı — geri alındı",

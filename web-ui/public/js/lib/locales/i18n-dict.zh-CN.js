@@ -1881,6 +1881,7 @@ window.__I18N_DICT_ZH_CN = {
   'kanban.interviewAt': "面试时间",
   'kanban.status': "状态",
   'kanban.save': "保存",
+  'kanban.otherNotes': '备注单元格中的其他内容（只读）',
   'kanban.saved': "已保存到追踪表",
   'kanban.saveFailed': "保存失败 — 已回退",
   'kanban.moveFailed': "卡片移动失败 — 已回退",

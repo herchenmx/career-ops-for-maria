@@ -1881,6 +1881,7 @@ window.__I18N_DICT_RU = {
   'kanban.interviewAt': "Время собеседования",
   'kanban.status': "Статус",
   'kanban.save': "Сохранить",
+  'kanban.otherNotes': 'Также в ячейке заметок (только чтение)',
   'kanban.saved': "Сохранено в трекер",
   'kanban.saveFailed': "Не удалось сохранить — откатено",
   'kanban.moveFailed': "Не удалось переместить карточку — откатено",

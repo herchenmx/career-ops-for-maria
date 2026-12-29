@@ -1880,6 +1880,7 @@ window.__I18N_DICT_FR = {
   'kanban.interviewAt': "Heure d’entretien",
   'kanban.status': "Statut",
   'kanban.save': "Enregistrer",
+  'kanban.otherNotes': 'Aussi dans la cellule Notes (lecture seule)',
   'kanban.saved': "Enregistré dans le tracker",
   'kanban.saveFailed': "Échec de l’enregistrement — annulé",
   'kanban.moveFailed': "Déplacement impossible — annulé",

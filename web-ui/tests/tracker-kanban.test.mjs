@@ -284,3 +284,11 @@ test('the en values are the en fallbacks the lib renders with (dict ↔ lib pari
   assert.match(LIB, /t\('kanban\.emptyHint', 'No applications'\)/);
   assert.equal(en['kanban.tab'], 'Funnel');
 });
+
+test('otherNotes: everything without a marker, as stored', () => {
+  assert.equal(
+    TK.otherNotes('https://x.example/1; JD: a; b; [Заметки] mine; [Собеседование: 2026-11-05 14:30]'),
+    'https://x.example/1; JD: a; b');
+  assert.equal(TK.otherNotes('[Заметки] mine'), '');
+  assert.equal(TK.otherNotes(undefined), '');
+});

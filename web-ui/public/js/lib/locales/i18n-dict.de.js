@@ -1880,6 +1880,7 @@ window.__I18N_DICT_DE = {
   'kanban.interviewAt': "Interviewtermin",
   'kanban.status': "Status",
   'kanban.save': "Speichern",
+  'kanban.otherNotes': 'Außerdem in der Notizen-Zelle (schreibgeschützt)',
   'kanban.saved': "Im Tracker gespeichert",
   'kanban.saveFailed': "Speichern fehlgeschlagen — zurückgesetzt",
   'kanban.moveFailed': "Verschieben fehlgeschlagen — zurückgesetzt",

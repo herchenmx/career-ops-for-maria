@@ -1880,6 +1880,7 @@ window.__I18N_DICT_IT = {
   'kanban.interviewAt': "Orario del colloquio",
   'kanban.status': "Stato",
   'kanban.save': "Salva",
+  'kanban.otherNotes': 'Anche nella cella Note (sola lettura)',
   'kanban.saved': "Salvato nel tracker",
   'kanban.saveFailed': "Salvataggio non riuscito — annullato",
   'kanban.moveFailed': "Spostamento non riuscito — annullato",
