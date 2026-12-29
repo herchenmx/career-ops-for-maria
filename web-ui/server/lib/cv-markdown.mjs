@@ -54,7 +54,9 @@ function icons(html) {
 }
 
 export function cvBodyHtml(md) {
-  return icons(sanitizeHtml(parser.render(String(md || '')), {
+  // Blocks separated by a blank line land in one <dl>; give each term its own row.
+  const rows = parser.render(String(md || '')).replace(/<\/dd>\s*<dt>/g, '</dd>\n</dl>\n<dl>\n<dt>');
+  return icons(sanitizeHtml(rows, {
     allowedTags: TAGS,
     allowedAttributes: { '*': ['style', 'title'], a: ['href', 'title', 'style', 'target', 'rel'] },
     allowedSchemes: ['http', 'https', 'mailto', 'tel'],
@@ -87,8 +89,10 @@ ul{margin:4pt 0 8pt;padding-left:18pt}
 li{margin:1pt 0}
 strong{font-weight:600}
 hr{border:0;border-top:1pt solid #ddd;margin:8pt 0}
-dl{display:flex;flex-wrap:wrap;justify-content:space-between;column-gap:12px;margin:2px 0}
-dt,dd{margin:0}
+dl{display:flex;column-gap:12px;margin:2px 0}
+dt,dd{margin:0;flex:1 1 0;text-align:center}
+dt{text-align:left}
+dd:last-child{text-align:right}
 .cv-icon{width:1em;height:1em;vertical-align:-0.125em}`;
 }
 
