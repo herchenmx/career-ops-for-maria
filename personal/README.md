@@ -21,6 +21,7 @@ Saves are pushed to the private repo within seconds; it is pulled every minute.
 | `deploy/sync.sh` | Commits and pushes web changes to the private repo every 5 seconds; pulls every 60 seconds |
 | `personal/link.sh` | Links personal files into the private repo |
 | `personal/session-start.sh`, `.claude/settings.json` | Set up Claude Code cloud sessions |
+| `personal/test-core.sh` | Runs career-ops' tests on a copy without the files in this table and `web-ui/` |
 | `.githooks/pre-commit` | Blocks personal files from this public repo |
 
 Settings saved on the web UI's config page stay on the server only and are lost on restart.
