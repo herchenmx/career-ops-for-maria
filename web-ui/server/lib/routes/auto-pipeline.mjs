@@ -1138,4 +1138,61 @@ export function registerAutoPipelineRoutes(app) {
       res.end();
     }
   });
+
+  // "Save to Tracker" on the Evaluate result: file an evaluation that already
+  // ran, the way the pipeline above does (report with the archived JD, plus an
+  // `Evaluated` row). No LLM call. `markdown` is the report /api/evaluate sent.
+  app.post('/api/evaluate/save-to-tracker', writeRateLimit(), async (req, res) => {
+    const body = (req.body && typeof req.body === 'object') ? req.body : {};
+    const { markdown, company, role, url } = body;
+    for (const [k, v] of Object.entries({ markdown, company, role })) {
+      if (typeof v !== 'string' || !v.trim()) return res.status(400).json({ error: `${k} is required` });
+    }
+    if (markdown.length > 512 * 1024) return res.status(413).json({ error: 'report too large' });
+    if (url != null && url !== '' && (typeof url !== 'string' || url.length > 400 || !isValidJobUrl(url))) {
+      return res.status(400).json({ error: 'the posting link is not a valid URL' });
+    }
+    // /api/evaluate strips the summary block, so the header line is the source.
+    const score = extractBodyScore(markdown);
+    if (score == null) return res.status(400).json({ error: 'no score in the report' });
+
+    const cell = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/[\r\n]+/g, ' ').trim().slice(0, 200);
+    const safeCompany = cell(company);
+    const safeRole = cell(role);
+    let report = stripDangerousMarkdown(stripScoreSummary(markdown));
+    if (url) report = report.replace(/^\*\*URL:\*\* .*$/m, () => `**URL:** ${url}`);
+
+    try {
+      // Report and row are written under one lock, so a double click cannot
+      // file the same role twice.
+      const result = await withFileLock(PATHS.applications, async () => {
+        let content = '';
+        try { content = readFileSync(PATHS.applications, 'utf8'); } catch { content = ''; }
+        const existing = parseApplications(content);
+        const dup = existing.find((r) => (r.company || '').toLowerCase() === safeCompany.toLowerCase()
+          && (r.role || '').toLowerCase() === safeRole.toLowerCase());
+        if (dup) return { duplicate: true, trackerNum: dup.num };
+
+        mkdirSync(PATHS.reportsDir, { recursive: true });
+        const slug = saveReportExclusive(PATHS.reportsDir, buildSlug(company, role), report);
+        const nextNum = String((Math.max(0, ...existing.map((r) => parseInt(r.num, 10) || 0))) + 1).padStart(3, '0');
+        const notes = url ? `evaluate · ${cell(url)}` : 'evaluate';
+        const row = `| ${nextNum} | ${today()} | ${safeCompany} | ${safeRole} | ${score}/5 | Evaluated | ❌ | [${slug}](reports/${slug}.md) | ${notes} |`;
+        const updated = !content || !/^\|\s*#/m.test(content)
+          ? ['# Applications Tracker', '',
+            '| # | Date | Company | Role | Score | Status | PDF | Report | Notes |',
+            '|---|------|---------|------|-------|--------|-----|--------|-------|',
+            row, ''].join('\n')
+          : content.replace(/\n*$/, '\n') + row + '\n';
+        mkdirSync(projPath('data'), { recursive: true });
+        atomicWrite(PATHS.applications, updated);
+        logActivity({ action: 'evaluate.tracker.added', target: safeCompany, detail: `#${nextNum}` });
+        return { duplicate: false, trackerNum: nextNum, slug };
+      });
+      res.json({ ok: true, ...result });
+    } catch (e) {
+      console.error(`[save-to-tracker] ${e.message}`);
+      res.status(500).json({ error: 'could not save to the tracker' });
+    }
+  });
 }

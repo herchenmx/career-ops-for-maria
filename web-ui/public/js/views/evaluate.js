@@ -129,6 +129,34 @@ Router.register('evaluate', async () => {
     }
   }
 
+  // Files the evaluation on screen: report (with the JD) + tracker row.
+  function saveToTracker(r, md) {
+    const link = c('input', {
+      type: 'url',
+      className: 'input',
+      style: { flex: '1 1 260px' },
+      placeholder: t('eval.toTrackerUrl', 'Link to the job posting (optional)'),
+      'aria-label': t('eval.toTrackerUrl', 'Link to the job posting (optional)'),
+    });
+    const status = c('span', { role: 'status' });
+    const btn = c('button', { className: 'btn btn-primary', type: 'button' }, t('eval.toTracker', 'Save to Tracker'));
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      try {
+        const res = await API.post('/api/evaluate/save-to-tracker', {
+          markdown: md, company: r.scoring.company, role: r.scoring.role, url: link.value.trim(),
+        });
+        status.textContent = (res.duplicate
+          ? t('eval.toTrackerDup', 'Already in the tracker, nothing was saved: #{num}')
+          : t('eval.toTrackerDone', 'Saved to the tracker: #{num}')).replace('{num}', res.trackerNum);
+      } catch (e) {
+        btn.disabled = false;
+        status.textContent = t('common.error') + ': ' + ((e && e.message) || '');
+      }
+    });
+    return c('div', { className: 'flex gap-3 mb-3', style: { flexWrap: 'wrap', alignItems: 'center' } }, [link, btn, status]);
+  }
+
   function renderResult(r) {
     out.innerHTML = '';
     if (r.mode === 'manual') {
@@ -212,6 +240,7 @@ Router.register('evaluate', async () => {
           c('div', { style: { margin: '2px 0', fontWeight: 600 } }, '⚠ ' + t('llm.truncatedNotice', 'Model output may be truncated — re-run if the report looks cut off')),
           ...warnings.map((w) => c('div', { style: { margin: '2px 0' } }, '· ' + w)),
         ]) : null,
+        r.scoring && r.markdown ? saveToTracker(r, r.markdown) : null,
         (r.markdown || r.stdout) && c('div', { className: 'md', html: UI.md(r.markdown || r.stdout) }),
         r.stderr && c('details', null, [
           c('summary', null, 'stderr'),
