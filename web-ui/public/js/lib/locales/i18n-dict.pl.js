@@ -1880,6 +1880,7 @@ window.__I18N_DICT_PL = {
   'kanban.interviewAt': "Godzina rozmowy",
   'kanban.status': "Status",
   'kanban.save': "Zapisz",
+  'kanban.otherNotes': 'Również w komórce notatek (tylko do odczytu)',
   'kanban.saved': "Zapisano w trackerze",
   'kanban.saveFailed': "Nie udało się zapisać — cofnięto",
   'kanban.moveFailed': "Nie udało się przenieść karty — cofnięto",

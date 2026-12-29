@@ -1855,6 +1855,7 @@ window.__I18N_DICT_VI = {
   'kanban.interviewAt': "Giờ phỏng vấn",
   'kanban.status': "Trạng thái",
   'kanban.save': "Lưu",
+  'kanban.otherNotes': 'Nội dung khác trong ô ghi chú (chỉ đọc)',
   'kanban.saved': "Đã lưu vào tracker",
   'kanban.saveFailed': "Không lưu được — đã hoàn tác",
   'kanban.moveFailed': "Không di chuyển được thẻ — đã hoàn tác",

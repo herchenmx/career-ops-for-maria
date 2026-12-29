@@ -1882,6 +1882,7 @@ window.__I18N_DICT_ZH_TW = {
   'kanban.interviewAt': "面試時間",
   'kanban.status': "狀態",
   'kanban.save': "儲存",
+  'kanban.otherNotes': '備註儲存格中的其他內容（唯讀）',
   'kanban.saved': "已儲存到追蹤表",
   'kanban.saveFailed': "儲存失敗 — 已回退",
   'kanban.moveFailed': "卡片移動失敗 — 已回退",

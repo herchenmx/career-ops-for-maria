@@ -1881,6 +1881,7 @@ window.__I18N_DICT_KO = {
   'kanban.interviewAt': "면접 시간",
   'kanban.status': "상태",
   'kanban.save': "저장",
+  'kanban.otherNotes': '메모 칸의 다른 내용 (읽기 전용)',
   'kanban.saved': "트래커에 저장됨",
   'kanban.saveFailed': "저장 실패 — 되돌림",
   'kanban.moveFailed': "카드 이동 실패 — 되돌림",

@@ -57,6 +57,17 @@ window.TrackerKanban = (function () {
     return out;
   }
 
+  // The rest of the Notes cell (everything without one of the two markers),
+  // shown read-only in the modal. Re-joining on '; ' keeps the text as stored.
+  function otherNotes(raw) {
+    return String(raw == null ? '' : raw).split('; ')
+      .filter((e) => {
+        const v = e.trim();
+        return v.indexOf(NOTES_MARKER) !== 0 && v.indexOf(INTERVIEW_MARKER) !== 0;
+      })
+      .join('; ').trim();
+  }
+
   // Build the "--note" payload for a modal save: ONLY the markers whose
   // content actually changed (an unchanged marker is never re-sent — the
   // server's idempotent append would no-op it anyway, and a no-change save
@@ -414,11 +425,22 @@ window.TrackerKanban = (function () {
       }
     });
 
+    const other = otherNotes(r.notes);
+
     const body = c('div', { className: 'funnel-modal' }, [
       c('div', { className: 'funnel-modal-row' }, '#' + (r.num || '?') + ' ' + company),
       statusSel ? c('div', { className: 'funnel-field' }, [
         c('label', { htmlFor: 'funnel-status-sel' }, t('kanban.status', 'Status')),
         statusSel,
+      ]) : null,
+      other ? c('div', { className: 'funnel-field' }, [
+        c('div', { id: 'funnel-other-label' }, t('kanban.otherNotes', 'Also in the Notes cell (read-only)')),
+        c('div', {
+          className: 'funnel-other-notes',
+          role: 'region',
+          tabindex: '0',
+          'aria-labelledby': 'funnel-other-label',
+        }, other),
       ]) : null,
       c('div', { className: 'funnel-field' }, [
         c('label', { htmlFor: 'funnel-notes' }, t('kanban.notes', 'Notes')),
@@ -444,6 +466,7 @@ window.TrackerKanban = (function () {
   return {
     VIEW_KEY: VIEW_KEY,
     parseNotesMarkers: parseNotesMarkers,
+    otherNotes: otherNotes,
     buildNotesPayload: buildNotesPayload,
     moveRow: moveRow,
     funnelTab: funnelTab,

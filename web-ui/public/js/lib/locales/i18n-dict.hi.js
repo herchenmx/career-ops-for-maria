@@ -1892,6 +1892,7 @@ window.__I18N_DICT_HI = {
   'kanban.interviewAt': "इंटरव्यू का समय",
   'kanban.status': "स्थिति",
   'kanban.save': "सहेजें",
+  'kanban.otherNotes': 'नोट्स सेल में और सामग्री (केवल पढ़ने के लिए)',
   'kanban.saved': "ट्रैकर में सहेजा गया",
   'kanban.saveFailed': "सहेजा नहीं जा सका — वापस लिया गया",
   'kanban.moveFailed': "कार्ड स्थानांतरित नहीं हो सका — वापस लिया गया",

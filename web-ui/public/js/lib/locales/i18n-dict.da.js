@@ -1880,6 +1880,7 @@ window.__I18N_DICT_DA = {
   'kanban.interviewAt': "Interviewtidspunkt",
   'kanban.status': "Status",
   'kanban.save': "Gem",
+  'kanban.otherNotes': 'Også i noter-cellen (skrivebeskyttet)',
   'kanban.saved': "Gemt i trackeren",
   'kanban.saveFailed': "Kunne ikke gemme — rullet tilbage",
   'kanban.moveFailed': "Kunne ikke flytte kortet — rullet tilbage",

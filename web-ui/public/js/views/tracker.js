@@ -666,6 +666,14 @@ Router.register('tracker', async () => {
           'aria-label': t('track.report') + ((r.company || r.role) ? ' — ' + (r.company || r.role) : ''),
           onClick: () => Router.go('/reports/' + r.reportPath.replace(/^(\.\.\/)*reports\//, '').replace(/\.md$/, '')),
         }, t('track.report')) : '',
+        // The Kanban card's notes modal, reachable from the table too.
+        window.TrackerKanban ? c('button', {
+          className: 'btn btn-ghost btn-sm',
+          type: 'button',
+          'data-key': String(r.num ?? ''),
+          'aria-label': t('kanban.cardMenu', 'Notes and interview time') + (r.company ? ' — ' + r.company : ''),
+          onClick: () => openRowNotes(r),
+        }, t('kanban.notes', 'Notes')) : '',
         // Record an application outcome (rejected / offer / hired / …): opens a
         // preview-then-confirm modal that shells the parent outcome.mjs to
         // archive artifacts + sync the tracker. Every row gets it.
@@ -678,6 +686,29 @@ Router.register('tracker', async () => {
         }, t('track.outcome.btn', 'Outcome')),
       ].filter(Boolean)),
     ]);
+  }
+
+  // A status change made in the modal keeps the same copies in step as the
+  // inline status select: the ALL-rows twin, the funnel counts, the tabs.
+  function openRowNotes(r) {
+    let last = fold(r.status);
+    window.TrackerKanban.openNotesModal({
+      t,
+      fold,
+      stages: STAGES,
+      statusLabel,
+      onChanged: () => {
+        const now = fold(r.status);
+        if (now !== last) {
+          const twin = allRows && allRows.find((x) => String(x.num) === String(r.num));
+          if (twin) twin.status = r.status;
+          bumpFunnel(last, now);
+          last = now;
+        }
+        renderTabs();
+        applyFilters();
+      },
+    }, r);
   }
 
   // CAR-210 — full-width host for the first-run empty state; lives OUTSIDE the

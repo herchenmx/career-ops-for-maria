@@ -1880,6 +1880,7 @@ window.__I18N_DICT_AR = {
   'kanban.interviewAt': "وقت المقابلة",
   'kanban.status': "الحالة",
   'kanban.save': "حفظ",
+  'kanban.otherNotes': 'أيضًا في خلية الملاحظات (للقراءة فقط)',
   'kanban.saved': "حُفظ في المتتبع",
   'kanban.saveFailed': "تعذر الحفظ — تم التراجع",
   'kanban.moveFailed': "تعذر نقل البطاقة — تم التراجع",

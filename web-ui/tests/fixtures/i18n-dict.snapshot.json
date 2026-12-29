@@ -36479,6 +36479,26 @@
     "ta": "நிலை",
     "vi": "Trạng thái"
   },
+  "kanban.otherNotes": {
+    "en": "Also in the Notes cell (read-only)",
+    "es": "También en la celda de notas (solo lectura)",
+    "pt-BR": "Também na célula de notas (somente leitura)",
+    "ko": "메모 칸의 다른 내용 (읽기 전용)",
+    "ja": "メモ欄のその他の内容（読み取り専用）",
+    "ru": "Также в ячейке заметок (только чтение)",
+    "zh-CN": "备注单元格中的其他内容（只读）",
+    "zh-TW": "備註儲存格中的其他內容（唯讀）",
+    "fr": "Aussi dans la cellule Notes (lecture seule)",
+    "pl": "Również w komórce notatek (tylko do odczytu)",
+    "da": "Også i noter-cellen (skrivebeskyttet)",
+    "ar": "أيضًا في خلية الملاحظات (للقراءة فقط)",
+    "de": "Außerdem in der Notizen-Zelle (schreibgeschützt)",
+    "it": "Anche nella cella Note (sola lettura)",
+    "tr": "Notlar hücresindeki diğer içerik (salt okunur)",
+    "hi": "नोट्स सेल में और सामग्री (केवल पढ़ने के लिए)",
+    "ta": "குறிப்புகள் கலத்தில் உள்ள பிற உள்ளடக்கம் (படிக்க மட்டும்)",
+    "vi": "Nội dung khác trong ô ghi chú (chỉ đọc)"
+  },
   "kanban.save": {
     "en": "Save",
     "es": "Guardar",
