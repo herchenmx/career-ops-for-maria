@@ -58,6 +58,8 @@
       <label>Status<select name="status"></select></label>
       <label>Job description<textarea name="text" rows="8" placeholder="Paste the description here if it is empty"></textarea></label>
       <label class="check"><input type="checkbox" name="evaluate">Evaluate it after saving (takes a few minutes)</label>
+      <label class="check"><input type="checkbox" name="cv">Write a tailored CV</label>
+      <label class="check"><input type="checkbox" name="letter">Write a cover letter</label>
       <p class="problem save-problem" role="alert" hidden></p>
       <button class="primary">Save</button>
     </form>
@@ -71,6 +73,38 @@
       <textarea name="notes" rows="6" aria-label="Notes"></textarea>
       <p class="problem" role="alert" hidden></p>
       <button class="primary">Save</button>
+    </form>
+  </dialog>
+  <dialog id="editor" tabindex="-1">
+    <div class="doc-head">
+      <h2></h2>
+      <form method="dialog"><button aria-label="Close">✕</button></form>
+    </div>
+    <form id="edit-form">
+      <div class="toolbar">
+        <label>Language <select name="language">
+          <option value="">Same as job description</option>
+          <option value="en">English</option>
+          <option value="de">German</option>
+          <option value="fr">French</option>
+          <option value="es">Spanish</option>
+          <option value="it">Italian</option>
+        </select></label>
+        <button type="button" id="write">Write it</button>
+        <a id="open-pdf" class="cell" target="_blank" rel="noopener" hidden>Open PDF</a>
+      </div>
+      <p class="working" hidden>Writing… this takes a minute or two. You can close this.</p>
+      <p class="problem" role="status" hidden></p>
+      <div class="draft" hidden>
+        <div class="fields fields-area"></div>
+        <div class="preview-area">
+          <div class="page"><iframe id="preview" title="Preview" sandbox="allow-same-origin"></iframe></div>
+        </div>
+        <div class="draft-actions">
+          <button type="button" id="update-preview">Update preview</button>
+          <button class="primary">Save as PDF</button>
+        </div>
+      </div>
     </form>
   </dialog>
   <dialog id="doc">

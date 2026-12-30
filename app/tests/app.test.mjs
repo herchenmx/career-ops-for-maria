@@ -1,11 +1,12 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readdirSync, symlinkSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { addJob } from '../lib/add-job.mjs';
+import { documentHtml, makePdf, readDocument, readWarnings, saveDraft, writeDraft } from '../lib/documents.mjs';
 import { evaluateJob } from '../lib/evaluate.mjs';
 import { readRowDocument, readTracker } from '../lib/tracker.mjs';
 import { createApp } from '../server.mjs';
@@ -210,4 +211,51 @@ test('an evaluation runs in the background and reports why it failed', async () 
   let jobs;
   do jobs = await (await get('/app/api/jobs')).json(); while (jobs.evaluating.length);
   assert.match(jobs.failed['1'], /cv\.md is missing|ANTHROPIC_API_KEY/);
+});
+
+test('a CV and a cover letter are drafted, edited, printed and linked', async () => {
+  const data = makeRoot();
+  mkdirSync(path.join(data, 'config'));
+  // As on the server, output/ is a link to a folder elsewhere.
+  const elsewhere = makeRoot();
+  symlinkSync(path.join(elsewhere, 'data'), path.join(data, 'output'));
+  writeFileSync(path.join(data, 'config', 'profile.yml'), 'candidate:\n  full_name: Sam Test\n  email: sam@example.com\n');
+  writeFileSync(path.join(data, 'cv.md'), '# Sam Test\n\n## Experience\n\n### PM, Acme\n\n- Built things.\n');
+  const id = await addJob(data, { url: 'https://jobs.example/doc', company: 'Acme', role: 'PM', status: 'Applied', text: 'Build things.' });
+  let sent;
+  const reply = (text) => ({ env: { ANTHROPIC_API_KEY: 'k' }, fetch: async (_url, init) => { sent = JSON.parse(init.body); return stream(text); } });
+
+  await writeDraft(data, id, 'cv', 'de', reply('```markdown\n# Sam Test\n\n## Experience\n\n### PM, Acme\n\n- Built things well. <script>x</script>\n```'));
+  assert.match(sent.messages[0].content, /Write in German/);
+  assert.match(readDocument(data, id, 'cv').draft, /^# Sam Test/);
+  assert.doesNotMatch(await documentHtml(data, id, 'cv'), /<script>/);
+  await assert.rejects(writeDraft(data, id, 'letter', '', reply('Dear team')), /not a letter/);
+  await writeDraft(data, id, 'letter', '', reply(JSON.stringify({ greeting: 'Dear team,', opening: 'I am applying.', profile_intro: 'I build.', achievements: 'Delivery: built things', closing: 'Thanks.', valediction: 'Kind regards' })));
+  const letter = await documentHtml(data, id, 'letter');
+  assert.match(letter, /Sam Test/);
+  assert.match(letter, /<b>Delivery,<\/b> built things/);
+  saveDraft(data, id, 'letter', { draft: { ...readDocument(data, id, 'letter').draft, greeting: 'Sehr geehrtes Team,' } });
+  assert.doesNotMatch(await documentHtml(data, id, 'letter'), /Cover Letter:/);
+
+  for (const kind of ['cv', 'letter']) await makePdf(data, id, kind);
+  const row = readTracker(data).rows.find((r) => r['#'] === id);
+  assert.match(row.CV, /output\/1-acme-cv\.pdf/);
+  assert.match(row['Cover letter'], /output\/1-acme-letter\.pdf/);
+  assert.equal(row.PDF, '✅');
+  assert.equal(readFileSync(path.join(data, 'output', '1-acme-cv.pdf')).subarray(0, 4).toString(), '%PDF');
+  // Adding still works once the two new columns exist.
+  const next = await addJob(data, { url: 'https://jobs.example/doc2', company: 'Beta', role: 'Dev', status: 'Applied', text: 'Code.' });
+  assert.match(readTracker(data).rows.find((r) => r['#'] === next).JD, /beta_dev/);
+});
+
+test('a document page is only shown to a signed-in person', async () => {
+  for (const url of ['/app/api/jobs/1/cv', '/app/api/jobs/1/cv/preview', '/app/api/jobs/1/letter/pdf']) assert.equal((await get(url, {})).status, 401);
+  assert.equal((await get('/app/api/jobs/1/cv/preview')).status, 409); // no draft yet
+  assert.equal((await get('/app/fonts/dm-sans-latin.woff2', {})).status, 200);
+});
+
+test('only warnings that matter are shown', () => {
+  const noise = '⚠️  No config/cv-facts.json — x\n⚠️  CV fact check warning: a.html\n- count not checked: y';
+  assert.deepEqual(readWarnings(noise), []);
+  assert.equal(readWarnings('⚠️  CV fact check warning: a.html\n- metric not found: 99%').length, 2);
 });

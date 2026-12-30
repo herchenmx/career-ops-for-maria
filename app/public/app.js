@@ -52,19 +52,21 @@ function offerEvaluation(row) {
   dialog.showModal();
 }
 
-// While an evaluation runs, look every few seconds whether it has finished.
+// While Claude is working, look every few seconds whether it has finished.
 let watching = null;
 function watch() {
   clearTimeout(watching);
-  if (!data.evaluating?.length) return;
+  const busyNow = (d) => `${d.evaluating}|${d.writing}`;
+  if (!data.evaluating?.length && !data.writing?.length) return;
   watching = setTimeout(async () => {
     try {
       const next = await api('/app/api/jobs');
-      if (next.evaluating.join() === data.evaluating.join()) return watch();
+      if (busyNow(next) === busyNow(data)) return watch();
       await load();
       const open = $('#job').dataset.id;
       const row = data.rows.find((r) => r['#'] === open);
       if ($('#job').open && row) fillJob(row);
+      if ($('#editor').open && editing && !data.writing.includes(editing.key)) await loadEditor();
     } catch {
       watch();
     }
@@ -95,6 +97,103 @@ function statusSelect(row) {
   });
   return select;
 }
+
+const DOCS = { cv: { column: 'CV', title: 'CV' }, letter: { column: 'Cover letter', title: 'Cover letter' } };
+const LETTER_FIELDS = [['greeting', 'Greeting', 1], ['opening', 'Why this role', 4], ['profile_intro', 'About you', 4],
+  ['achievements', 'Achievements, one per line as "lead: result"', 4], ['problems_section', 'Why this company', 4],
+  ['closing', 'Closing', 3], ['valediction', 'Sign-off', 1]];
+const isWriting = (row, kind) => data.writing?.includes(`${row['#']}:${kind}`);
+let editing = null; // { id, kind, key, saved }
+
+const editorForm = $('#edit-form');
+const docUrl = (action = '') => `/app/api/jobs/${encodeURIComponent(editing.id)}/${editing.kind}${action && `/${action}`}`;
+const draftNow = () => (editing.kind === 'cv' ? editorForm.text.value
+  : Object.fromEntries(LETTER_FIELDS.map(([name]) => [name, editorForm[name].value])));
+const changed = () => editing?.saved !== undefined && JSON.stringify(draftNow()) !== editing.saved;
+
+async function openEditor(row, kind) {
+  editing = { id: row['#'], kind, key: `${row['#']}:${kind}` };
+  $('#editor h2').textContent = `${DOCS[kind].title} · ${row.Company}`;
+  $('#editor .fields-area').replaceChildren(...(kind === 'cv'
+    ? [el('textarea', { name: 'text', className: 'cv-text', ariaLabel: 'CV text', spellcheck: true })]
+    : LETTER_FIELDS.map(([name, label, rows]) => el('label', {}, label, el('textarea', { name, rows })))));
+  problem($('#editor .problem'), '');
+  $('#editor').showModal();
+  await loadEditor();
+}
+
+async function loadEditor() {
+  const doc = await api(docUrl());
+  const busyNow = data.writing?.includes(editing.key);
+  const has = Boolean(doc.draft);
+  editorForm.language.value = doc.language || '';
+  $('#editor .working').hidden = !busyNow;
+  $('#editor .draft').hidden = busyNow || !has;
+  $('#write').disabled = busyNow;
+  $('#write').textContent = has ? 'Write again' : 'Write it';
+  $('#open-pdf').hidden = !doc.pdf;
+  $('#open-pdf').href = docUrl('pdf');
+  problem($('#editor .problem'), busyNow ? '' : data.writeFailed?.[editing.key] || '');
+  editing.saved = undefined;
+  if (!has) return;
+  if (editing.kind === 'cv') editorForm.text.value = doc.draft;
+  else for (const [name] of LETTER_FIELDS) editorForm[name].value = doc.draft[name] || '';
+  editing.saved = JSON.stringify(draftNow());
+  showPreview();
+}
+
+const showPreview = () => { $('#preview').src = `${docUrl('preview')}?${Date.now()}`; };
+const fitPreview = () => {
+  const frame = $('#preview');
+  const page = frame.contentDocument?.documentElement;
+  if (!page || !frame.parentElement.clientWidth) return;
+  const scale = Math.min(1, frame.parentElement.clientWidth / 794);
+  frame.style.height = `${page.offsetHeight}px`;
+  frame.style.transform = `scale(${scale})`;
+  frame.parentElement.style.height = `${page.offsetHeight * scale}px`;
+};
+$('#preview').addEventListener('load', fitPreview);
+addEventListener('resize', fitPreview);
+
+async function saveDraft() {
+  if (!changed()) return;
+  const draft = draftNow();
+  await send(docUrl('draft'), JSON.stringify({ language: editorForm.language.value, draft }));
+  editing.saved = JSON.stringify(draft);
+  showPreview();
+}
+
+async function editorStep(work) {
+  problem($('#editor .problem'), '');
+  try { await work(); } catch (error) { problem($('#editor .problem'), error.message); }
+}
+
+async function writeDocument(id, kind, language = '') {
+  await send(`/app/api/jobs/${encodeURIComponent(id)}/${kind}/write`, language);
+  await load();
+}
+
+$('#write').addEventListener('click', () => editorStep(async () => {
+  if (editing.saved !== undefined && !confirm('Replace the current draft with a new one?')) return;
+  await writeDocument(editing.id, editing.kind, editorForm.language.value);
+  await loadEditor();
+}));
+$('#update-preview').addEventListener('click', () => editorStep(saveDraft));
+editorForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  editorStep(() => busy(editorForm, 'Making the PDF…', async () => {
+    await saveDraft();
+    const { warnings } = await send(docUrl('pdf'));
+    $('#open-pdf').hidden = false;
+    problem($('#editor .problem'), warnings.length ? `PDF saved. Please check:\n${warnings.join('\n')}` : 'PDF saved.');
+    await load();
+  }));
+});
+// Closing keeps what was typed.
+$('#editor').addEventListener('close', () => {
+  if (changed()) send(docUrl('draft'), JSON.stringify({ language: editorForm.language.value, draft: draftNow() }))
+    .catch(() => alert('Your last changes were not saved.'));
+});
 
 function editNotes(row, after) {
   const form = $('#note-form');
@@ -184,6 +283,9 @@ function fillJob(row) {
     if (data.failed?.[row['#']]) actions.push(el('p', { className: 'problem' }, data.failed[row['#']]));
   }
   dialog.dataset.id = row['#'];
+  for (const [kind, doc] of Object.entries(DOCS)) {
+    actions.push(button(isWriting(row, kind) ? `${doc.title}: writing…` : doc.title, () => openEditor(row, kind)));
+  }
   const posting = String(row.URL || '').match(/https?:\/\/[^\s)|]+/)?.[0];
   const link = dialog.querySelector('.posting');
   link.hidden = !posting;
@@ -191,7 +293,7 @@ function fillJob(row) {
   dialog.querySelector('.actions').replaceChildren(...actions);
 
   // Every other filled column, so ones added later show up without changes here.
-  const shownAbove = ['#', 'Date', 'Company', 'Role', 'Status', 'JD', 'URL', 'Report'];
+  const shownAbove = ['#', 'Date', 'Company', 'Role', 'Status', 'JD', 'URL', 'Report', 'CV', 'Cover letter'];
   dialog.querySelector('dl').replaceChildren(...data.columns
     .filter((column) => !shownAbove.includes(column) && has(row, column))
     .flatMap((column) => [el('dt', {}, column), el('dd', {}, ...richText(row[column]))]));
@@ -206,7 +308,8 @@ function showJob(row) {
   dialog.scrollTop = 0;
 }
 
-const shownColumns = () => data.columns.filter((column) => column !== 'Date');
+const shownColumns = () => [...new Set([...data.columns, ...Object.values(DOCS).map((d) => d.column)])]
+  .filter((column) => column !== 'Date');
 
 function cell(row, column) {
   const value = row[column] || '';
@@ -214,6 +317,11 @@ function cell(row, column) {
   if (column === 'Score') {
     return [button(evaluating(row) ? '…' : value || '—', () => (hasReport(row)
       ? showDocument(row, 'report', 'Evaluation') : offerEvaluation(row)))];
+  }
+  const doc = Object.entries(DOCS).find(([, d]) => d.column === column);
+  if (doc) {
+    const [kind] = doc;
+    return [button(isWriting(row, kind) ? '…' : value.includes('output/') ? 'PDF' : 'Create', () => openEditor(row, kind))];
   }
   if (column === 'Status') return [statusSelect(row)];
   if (column === 'Notes') {
@@ -254,7 +362,7 @@ async function load() {
 
 // Tapping outside closes a pop-up; on a phone, so does swiping it down.
 function closable(dialog) {
-  const typing = () => (dialog.id === 'add' && !jobForm.hidden) ||
+  const typing = () => dialog.id === 'editor' || (dialog.id === 'add' && !jobForm.hidden) ||
     (dialog.id === 'notes' && $('#note-form').notes.value !== $('#note-form').notes.defaultValue);
   dialog.addEventListener('click', (e) => {
     const box = dialog.getBoundingClientRect();
@@ -344,7 +452,7 @@ linkForm.addEventListener('submit', (e) => {
 jobForm.addEventListener('submit', (e) => {
   e.preventDefault();
   busy(jobForm, 'Saving…', async () => {
-    const { company, role, status, text, evaluate } = Object.fromEntries(new FormData(jobForm));
+    const { company, role, status, text, evaluate, cv, letter } = Object.fromEntries(new FormData(jobForm));
     let added;
     try {
       added = await send('/app/api/jobs', JSON.stringify({ url: pendingUrl, company, role, status, text }));
@@ -352,8 +460,11 @@ jobForm.addEventListener('submit', (e) => {
       return problem(jobForm.querySelector('.save-problem'), error.message);
     }
     $('#add').close();
+    await load();
     if (evaluate) await startEvaluation(added.id);
-    else await load();
+    for (const kind of Object.keys(DOCS)) {
+      if ({ cv, letter }[kind]) await writeDocument(added.id, kind).catch((error) => alert(error.message));
+    }
   });
 });
 $('#add-open').addEventListener('click', () => openAdd());

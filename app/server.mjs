@@ -9,7 +9,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { COOKIE, MAX_AGE, issueToken, passwordMatches, signedIn } from './lib/auth.mjs';
 import { Duplicate, addJob } from './lib/add-job.mjs';
-import { blocker, evaluateJob, evaluations, startEvaluation } from './lib/evaluate.mjs';
+import { KINDS, documentHtml, makePdf, pdfPath, readDocument, saveDraft, startWriting, writeDraft, writing } from './lib/documents.mjs';
+import { EvaluationError, blocker, evaluateJob, evaluations, startEvaluation } from './lib/evaluate.mjs';
 import { fetchJob, jobUrl } from './lib/fetch-job.mjs';
 import { readRowDocument, readTracker, statusLabels } from './lib/tracker.mjs';
 import { getCareerOpsRoot } from '../path-resolver.mjs';
@@ -19,6 +20,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const STATES_FILE = path.join(HERE, '..', 'templates', 'states.yml');
 const SET_STATUS = path.join(HERE, '..', 'set-status.mjs');
 const run = promisify(execFile);
+const FONTS = ['dm-sans-latin.woff2', 'dm-sans-latin-ext.woff2'];
+const PREVIEW_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src 'self'; frame-ancestors 'self'";
 
 const PUBLIC_FILES = {
   '/app/styles.css': 'text/css',
@@ -37,7 +40,7 @@ const body = (req, limit = 10_000) => new Promise((resolve, reject) => {
   req.on('error', reject);
 });
 
-export function createApp({ root, password, syncStatusFile, fetchPosting = fetchJob, evaluate = evaluateJob }) {
+export function createApp({ root, password, syncStatusFile, fetchPosting = fetchJob, evaluate = evaluateJob, write = writeDraft }) {
   const send = (res, status, type, content, extra = {}) => {
     res.writeHead(status, {
       'Content-Type': type.startsWith('image/') ? type : `${type}; charset=utf-8`,
@@ -60,6 +63,10 @@ export function createApp({ root, password, syncStatusFile, fetchPosting = fetch
     if (pathname === '/app') return redirect(res, '/app/');
     if (req.method === 'GET' && Object.hasOwn(PUBLIC_FILES, pathname)) {
       return send(res, 200, PUBLIC_FILES[pathname], asset(pathname.slice('/app/'.length)));
+    }
+    const font = FONTS.find((name) => pathname === `/app/fonts/${name}`);
+    if (req.method === 'GET' && font) {
+      return send(res, 200, 'font/woff2', readFileSync(path.join(HERE, '..', 'fonts', font)), { 'Content-Type': 'font/woff2' });
     }
     if (req.method === 'POST' && pathname === '/app/login') {
       const given = new URLSearchParams(await body(req)).get('password') || '';
@@ -85,6 +92,7 @@ export function createApp({ root, password, syncStatusFile, fetchPosting = fetch
         statuses: statusLabels(STATES_FILE),
         warning: syncWarning(),
         ...evaluations(),
+        ...writing(),
       });
     }
     const doc = pathname.match(/^\/app\/api\/jobs\/(\d+)\/(jd|report)$/);
@@ -164,6 +172,38 @@ export function createApp({ root, password, syncStatusFile, fetchPosting = fetch
       if (why) return json(res, { error: why }, 409);
       startEvaluation(root, evaluation[1], evaluate);
       return json(res, {}, 202);
+    }
+    const written = pathname.match(/^\/app\/api\/jobs\/(\d+)\/(cv|letter)(?:\/(write|draft|preview|pdf))?$/);
+    if (written && Object.hasOwn(KINDS, written[2])) {
+      const [, id, kind, action = ''] = written;
+      try {
+        if (req.method === 'GET' && !action) return json(res, readDocument(root, id, kind));
+        if (req.method === 'GET' && action === 'preview') {
+          return send(res, 200, 'text/html', await documentHtml(root, id, kind, { preview: true }), { 'Content-Security-Policy': PREVIEW_CSP });
+        }
+        if (req.method === 'GET' && action === 'pdf') {
+          const file = pdfPath(root, id, kind);
+          return file
+            ? send(res, 200, 'application/pdf', readFileSync(file), { 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${path.basename(file)}"` })
+            : json(res, { error: 'Not found' }, 404);
+        }
+        if (req.method === 'POST' && action === 'write') {
+          const language = await body(req, 10);
+          readDocument(root, id, kind); // the job must exist
+          startWriting(root, id, kind, language, write);
+          return json(res, {}, 202);
+        }
+        if (req.method === 'POST' && action === 'draft') {
+          let sent;
+          try { sent = JSON.parse(await body(req, 200_000)); } catch { return json(res, { error: 'Unreadable request' }, 400); }
+          saveDraft(root, id, kind, sent || {});
+          return json(res, {});
+        }
+        if (req.method === 'POST' && action === 'pdf') return json(res, { warnings: await makePdf(root, id, kind) });
+      } catch (e) {
+        if (e instanceof EvaluationError) return json(res, { error: e.message }, 409);
+        throw e;
+      }
     }
     // When the app is opened and closed, to tune the hours the server is kept awake.
     if (req.method === 'POST' && pathname === '/app/api/usage') {

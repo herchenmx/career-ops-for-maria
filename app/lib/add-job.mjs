@@ -50,11 +50,11 @@ const HEADER = ['#', 'Date', 'Company', 'Role', 'Score', 'Status', 'PDF', 'Repor
 const tableLine = (cells) => `| ${cells.join(' | ')} |`;
 
 // merge-tracker.mjs only fills URL if the column exists, and JD is this copy's own.
-export function withColumns(text) {
+export function withColumns(text, names = ['URL', 'JD']) {
   const lines = (text || `# Applications Tracker\n\n${tableLine(HEADER)}\n${tableLine(HEADER.map(() => '---'))}\n`).split('\n');
   const head = lines.findIndex((l) => l.startsWith('|') && /\|\s*Company\s*\|/.test(l));
   if (head < 0) throw new Error('data/applications.md has no table header.');
-  for (const name of ['URL', 'JD']) {
+  for (const name of names) {
     if (lines[head].split('|').some((c) => c.trim() === name)) continue;
     for (let i = head; i < lines.length && lines[i].startsWith('|'); i++) {
       lines[i] = `${lines[i].trimEnd().replace(/\|$/, '')}| ${i === head ? name : i === head + 1 ? '---' : '—'} |`;
@@ -90,7 +90,7 @@ async function add(root, { url, company, role, status, text }) {
   if (existing) throw new Duplicate(existing);
 
   for (const dir of ['data', 'jds', 'reports', 'batch/tracker-additions']) mkdirSync(path.join(root, dir), { recursive: true });
-  await editTracker(root, withColumns);
+  await editTracker(root, (t) => withColumns(t));
 
   const date = today();
   const num = (await script(root, 'reserve-report-num.mjs')).stdout.trim();

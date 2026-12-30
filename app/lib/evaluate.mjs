@@ -63,7 +63,7 @@ LEGITIMACY: <High Confidence | Proceed with Caution | Suspicious>
 }
 
 /** Claude's answer, streamed because a full report takes minutes. Never a partial one. */
-export async function askClaude(system, content, { fetch = globalThis.fetch, env = process.env } = {}) {
+export async function askClaude(system, content, { fetch = globalThis.fetch, env = process.env, maxTokens = MAX_TOKENS } = {}) {
   if (!env.ANTHROPIC_API_KEY) throw new EvaluationError('ANTHROPIC_API_KEY is not set on the server.');
   const model = env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
   const res = await fetch('https://api.anthropic.com/v1/messages', {
@@ -72,7 +72,7 @@ export async function askClaude(system, content, { fetch = globalThis.fetch, env
     headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model,
-      max_tokens: MAX_TOKENS,
+      max_tokens: maxTokens,
       stream: true,
       ...(model === 'claude-sonnet-5-5' ? { thinking: { type: 'between_tools' } } : {}),
       system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
@@ -101,7 +101,7 @@ export async function askClaude(system, content, { fetch = globalThis.fetch, env
       if (event.type === 'error') throw new EvaluationError(`Claude stopped with an error: ${event.error?.message || 'unknown'}`);
     }
   }
-  if (stop === 'max_tokens') throw new EvaluationError('The evaluation was cut off because it got too long. Nothing was saved.');
+  if (stop === 'max_tokens') throw new EvaluationError('The answer was cut off because it got too long. Nothing was saved.');
   if (!finished || stop !== 'end_turn' || !text.trim()) throw new EvaluationError('Claude’s answer was empty or incomplete. Nothing was saved.');
   return { text: text.trim(), model };
 }
