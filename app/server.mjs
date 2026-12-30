@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { COOKIE, MAX_AGE, issueToken, passwordMatches, signedIn } from './lib/auth.mjs';
 import { Duplicate, addJob } from './lib/add-job.mjs';
+import { blocker, evaluateJob, evaluations, startEvaluation } from './lib/evaluate.mjs';
 import { fetchJob, jobUrl } from './lib/fetch-job.mjs';
 import { readRowDocument, readTracker, statusLabels } from './lib/tracker.mjs';
 import { getCareerOpsRoot } from '../path-resolver.mjs';
@@ -36,7 +37,7 @@ const body = (req, limit = 10_000) => new Promise((resolve, reject) => {
   req.on('error', reject);
 });
 
-export function createApp({ root, password, syncStatusFile, fetchPosting = fetchJob }) {
+export function createApp({ root, password, syncStatusFile, fetchPosting = fetchJob, evaluate = evaluateJob }) {
   const send = (res, status, type, content, extra = {}) => {
     res.writeHead(status, {
       'Content-Type': type.startsWith('image/') ? type : `${type}; charset=utf-8`,
@@ -83,6 +84,7 @@ export function createApp({ root, password, syncStatusFile, fetchPosting = fetch
         ...readTracker(root),
         statuses: statusLabels(STATES_FILE),
         warning: syncWarning(),
+        ...evaluations(),
       });
     }
     const doc = pathname.match(/^\/app\/api\/jobs\/(\d+)\/(jd|report)$/);
@@ -155,6 +157,13 @@ export function createApp({ root, password, syncStatusFile, fetchPosting = fetch
         env: { ...process.env, CAREER_OPS_ROOT: root }, timeout: 30_000,
       });
       return json(res, { notes });
+    }
+    const evaluation = pathname.match(/^\/app\/api\/jobs\/(\d+)\/evaluate$/);
+    if (req.method === 'POST' && evaluation) {
+      const why = blocker(root, evaluation[1]);
+      if (why) return json(res, { error: why }, 409);
+      startEvaluation(root, evaluation[1], evaluate);
+      return json(res, {}, 202);
     }
     // When the app is opened and closed, to tune the hours the server is kept awake.
     if (req.method === 'POST' && pathname === '/app/api/usage') {

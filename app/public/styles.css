@@ -33,7 +33,9 @@ dialog::backdrop { background: rgb(0 0 0 / .5); }
 .fields { display: grid; gap: 14px; padding: 16px; }
 .fields { grid-template-columns: minmax(0, 1fr); }
 .fields label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
-.fields input, .fields select, .fields textarea { width: 100%; color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
+.fields input, .fields select, .fields label.check { display: flex; align-items: center; gap: 10px; color: var(--ink); font-size: 15px; }
+.fields .check input { width: auto; }
+.fields textarea { width: 100%; color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
 .fields textarea { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; resize: vertical; }
 .primary { background: var(--accent); border-color: var(--accent); color: var(--card); font-weight: 600; padding: 12px; }
 .problem { margin: 0; padding: 10px 12px; border-radius: 8px; background: rgb(214 140 0 / .2); }

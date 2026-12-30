@@ -34,7 +34,7 @@ export class Duplicate extends Error {
 }
 
 // Change the tracker under career-ops' own lock.
-async function editTracker(root, change) {
+export async function editTracker(root, change) {
   const file = resolveTrackerPath(root);
   const lock = await acquireTrackerLock(trackerLockDirFor(file));
   try {

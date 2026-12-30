@@ -1,8 +1,13 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { addJob } from '../lib/add-job.mjs';
+import { evaluateJob } from '../lib/evaluate.mjs';
+import { readRowDocument, readTracker } from '../lib/tracker.mjs';
 import { createApp } from '../server.mjs';
 import { issueToken, signedIn } from '../lib/auth.mjs';
 import { fetchJob, jobUrl } from '../lib/fetch-job.mjs';
@@ -10,6 +15,14 @@ import { fetchJob, jobUrl } from '../lib/fetch-job.mjs';
 const password = 'a-long-test-password';
 const root = mkdtempSync(path.join(os.tmpdir(), 'app-test-'));
 let server, base, cookie;
+const CODE = fileURLToPath(new URL('../..', import.meta.url));
+const made = [];
+const makeRoot = () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'app-test-'));
+  made.push(dir);
+  for (const d of ['data', 'jds', 'reports', 'modes']) mkdirSync(path.join(dir, d));
+  return dir;
+};
 
 before(async () => {
   for (const d of ['data', 'jds', 'reports']) mkdirSync(path.join(root, d));
@@ -27,7 +40,7 @@ before(async () => {
   base = `http://127.0.0.1:${server.address().port}`;
   cookie = `app_session=${issueToken(password)}`;
 });
-after(() => { server.close(); rmSync(root, { recursive: true, force: true }); });
+after(() => { server.close(); for (const dir of [root, ...made]) rmSync(dir, { recursive: true, force: true }); });
 
 const get = (url, headers = { cookie }) => fetch(base + url, { headers, redirect: 'manual' });
 
@@ -153,4 +166,48 @@ test('notes can be emptied', async () => {
   assert.equal((await post(was, 'temporary')).status, 200);
   assert.equal((await post('temporary', '')).status, 200);
   assert.equal((await row()).Notes, '—');
+});
+
+const stream = (text, stop = 'end_turn') => new Response([
+  { type: 'content_block_delta', delta: { type: 'text_delta', text } },
+  { type: 'message_delta', delta: { stop_reason: stop } },
+  { type: 'message_stop' },
+].map((e) => `data: ${JSON.stringify(e)}\n\n`).join(''));
+const ANSWER = `## A) Role Summary\nFine.\n\n## Job Description (archived verbatim)\n\nBuild things.\n## Requirements\nMore.\n\n## G) Posting Legitimacy\nReal.\n\n---SCORE_SUMMARY---\nCOMPANY: Acme\nROLE: PM\nSCORE: 4.2\nARCHETYPE: PM\nLEGITIMACY: High Confidence\n---END_SUMMARY---`;
+
+test('an evaluation saves a report without the description and fills in the row', async () => {
+  const data = makeRoot();
+  writeFileSync(path.join(data, 'cv.md'), '# CV\nProduct person.');
+  writeFileSync(path.join(data, 'modes', '_profile.md'), 'PROFILE-NOTE');
+  const id = await addJob(data, { url: 'https://jobs.example/eval', company: 'Acme GmbH', role: 'PM', status: 'Applied', text: 'Build things.' });
+  let sent;
+  const env = { ANTHROPIC_API_KEY: 'k' };
+  for (const [reply, message] of [[stream(ANSWER, 'max_tokens'), /cut off/], [stream(''), /empty or incomplete/], [stream('No score here.'), /no score/]]) {
+    await assert.rejects(evaluateJob(data, id, { env, fetch: async () => reply }), message);
+  }
+  await evaluateJob(data, id, { env, fetch: async (_url, init) => { sent = JSON.parse(init.body); return stream(ANSWER); } });
+  assert.deepEqual([sent.thinking.type, sent.temperature], ['between_tools', undefined]);
+  assert.match(sent.system[0].text, /PROFILE-NOTE/);
+  assert.match(sent.messages[0].content, /UNTRUSTED INPUT START[\s\S]*Build things\./);
+  const row = readTracker(data).rows.find((r) => r['#'] === id);
+  assert.deepEqual([row.Score, row.Status], ['4.2/5', 'Applied']);
+  const report = readRowDocument(data, id, 'report');
+  assert.match(report, /\*\*Score:\*\* 4\.2\/5/);
+  assert.match(report, /## G\) Posting Legitimacy/);
+  assert.doesNotMatch(report, /Job Description|Build things|Requirements|SCORE_SUMMARY/);
+  assert.match(row.JD, /^local:jds\/\d{3}-acme-gmbh_pm_[0-9a-f]{16}\.md$/);
+  assert.match(readRowDocument(data, id, 'jd'), /Build things\./);
+  assert.equal(readdirSync(path.join(data, 'reports')).join(), path.basename(row.Report.match(/reports\/[^)]+/)[0])); // no reservation left
+  const check = execFileSync(process.execPath, ['check-jd-archive.mjs', '--reports-dir', path.join(data, 'reports'), '--jds-dir', path.join(data, 'jds'), '--no-tracker'], { cwd: CODE }).toString();
+  assert.equal(JSON.parse(check).findings.length, 0, check);
+  await assert.rejects(evaluateJob(data, id, { env }), /already has an evaluation/);
+});
+
+test('an evaluation runs in the background and reports why it failed', async () => {
+  const post = (id) => fetch(`${base}/app/api/jobs/${id}/evaluate`, { method: 'POST', headers: { cookie } });
+  assert.equal((await post(2)).status, 409); // no description inside jds/
+  assert.equal((await post(1)).status, 202);
+  let jobs;
+  do jobs = await (await get('/app/api/jobs')).json(); while (jobs.evaluating.length);
+  assert.match(jobs.failed['1'], /cv\.md is missing|ANTHROPIC_API_KEY/);
 });

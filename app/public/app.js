@@ -26,6 +26,51 @@ async function showDocument(row, kind, title) {
   }
 }
 
+const evaluating = (row) => data.evaluating?.includes(row['#']);
+const canEvaluate = (row) => !hasReport(row) && String(row.JD).includes('jds/');
+
+async function startEvaluation(id) {
+  try {
+    await send(`/app/api/jobs/${encodeURIComponent(id)}/evaluate`);
+  } catch (error) {
+    alert(error.message);
+  }
+  await load();
+}
+
+// What a Score cell opens when there is no report yet.
+function offerEvaluation(row) {
+  const dialog = $('#doc');
+  const body = dialog.querySelector('.doc-body');
+  dialog.querySelector('h2').textContent = `Evaluation · ${row.Company}`;
+  if (evaluating(row)) body.textContent = 'The evaluation is running. It takes a few minutes; you can close this.';
+  else if (!canEvaluate(row)) body.textContent = 'There is no saved job description to evaluate.';
+  else {
+    const run = button('Run evaluation', () => { dialog.close(); startEvaluation(row['#']); });
+    body.replaceChildren(el('p', {}, data.failed?.[row['#']] || 'Not evaluated yet.'), run);
+  }
+  dialog.showModal();
+}
+
+// While an evaluation runs, look every few seconds whether it has finished.
+let watching = null;
+function watch() {
+  clearTimeout(watching);
+  if (!data.evaluating?.length) return;
+  watching = setTimeout(async () => {
+    try {
+      const next = await api('/app/api/jobs');
+      if (next.evaluating.join() === data.evaluating.join()) return watch();
+      await load();
+      const open = $('#job').dataset.id;
+      const row = data.rows.find((r) => r['#'] === open);
+      if ($('#job').open && row) fillJob(row);
+    } catch {
+      watch();
+    }
+  }, 5000);
+}
+
 function statusSelect(row) {
   const options = [...new Set([...data.statuses, row.Status])];
   const select = el('select', { className: `pill ${tone(row.Status)}`, ariaLabel: `Status of ${row.Company}` },
@@ -132,6 +177,13 @@ function fillJob(row) {
   const actions = [];
   actions.push(button(blank(row.Notes) ? 'Add note' : 'Edit note', () => editNotes(row, () => fillJob(row))));
   if (hasReport(row)) actions.push(button('Evaluation', () => showDocument(row, 'report', 'Evaluation')));
+  else if (canEvaluate(row)) {
+    const run = button(evaluating(row) ? 'Evaluating…' : 'Run evaluation', () => { startEvaluation(row['#']).then(() => fillJob(data.rows.find((r) => r['#'] === row['#']))); });
+    run.disabled = evaluating(row);
+    actions.push(run);
+    if (data.failed?.[row['#']]) actions.push(el('p', { className: 'problem' }, data.failed[row['#']]));
+  }
+  dialog.dataset.id = row['#'];
   const posting = String(row.URL || '').match(/https?:\/\/[^\s)|]+/)?.[0];
   const link = dialog.querySelector('.posting');
   link.hidden = !posting;
@@ -160,13 +212,8 @@ function cell(row, column) {
   const value = row[column] || '';
   if (column === 'JD' && value.includes('jds/')) return [button('View', () => showDocument(row, 'jd', 'Job description'))];
   if (column === 'Score') {
-    return [button(value || '—', () => {
-      if (String(row.Report).includes('reports/')) return showDocument(row, 'report', 'Evaluation');
-      const dialog = $('#doc');
-      dialog.querySelector('h2').textContent = `Evaluation · ${row.Company}`;
-      dialog.querySelector('.doc-body').textContent = 'No evaluation yet. Running one from here is coming in a later step.';
-      dialog.showModal();
-    })];
+    return [button(evaluating(row) ? '…' : value || '—', () => (hasReport(row)
+      ? showDocument(row, 'report', 'Evaluation') : offerEvaluation(row)))];
   }
   if (column === 'Status') return [statusSelect(row)];
   if (column === 'Notes') {
@@ -202,6 +249,7 @@ async function load() {
   $('#warning').textContent = data.warning;
   $('#warning').hidden = !data.warning;
   render();
+  watch();
 }
 
 // Tapping outside closes a pop-up; on a phone, so does swiping it down.
@@ -296,14 +344,16 @@ linkForm.addEventListener('submit', (e) => {
 jobForm.addEventListener('submit', (e) => {
   e.preventDefault();
   busy(jobForm, 'Saving…', async () => {
-    const { company, role, status, text } = Object.fromEntries(new FormData(jobForm));
+    const { company, role, status, text, evaluate } = Object.fromEntries(new FormData(jobForm));
+    let added;
     try {
-      await send('/app/api/jobs', JSON.stringify({ url: pendingUrl, company, role, status, text }));
+      added = await send('/app/api/jobs', JSON.stringify({ url: pendingUrl, company, role, status, text }));
     } catch (error) {
       return problem(jobForm.querySelector('.save-problem'), error.message);
     }
     $('#add').close();
-    await load();
+    if (evaluate) await startEvaluation(added.id);
+    else await load();
   });
 });
 $('#add-open').addEventListener('click', () => openAdd());
