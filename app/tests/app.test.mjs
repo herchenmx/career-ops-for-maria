@@ -67,3 +67,16 @@ test('opening and closing are logged', async () => {
   assert.equal((await post('other')).status, 400);
   assert.match(readFileSync(path.join(root, 'data', 'app-usage.csv'), 'utf8'), /^\S+Z,open\n$/);
 });
+
+test('a status change is saved by career-ops and logged with its time', async () => {
+  const post = (id, status, headers = { cookie }) => fetch(`${base}/app/api/jobs/${id}/status`, { method: 'POST', body: status, headers });
+  assert.equal((await post(1, 'Interview', {})).status, 401);
+  assert.equal((await post(1, 'Nonsense')).status, 400);
+  assert.equal((await post(9, 'Interview')).status, 404);
+  assert.equal((await post(1, 'Interview')).status, 200);
+  const data = await (await get('/app/api/jobs')).json();
+  assert.equal(data.rows[0].Status, 'Interview');
+  assert.equal(data.rows[1].Status, 'Applied');
+  assert.match(readFileSync(path.join(root, 'data', 'app-status-log.csv'), 'utf8'), /^\S+T\S+Z,1,Applied,Interview\n$/);
+  assert.match(readFileSync(path.join(root, 'data', 'status-log.tsv'), 'utf8'), /^1\t\S+\tApplied\tInterview\tweb/m);
+});

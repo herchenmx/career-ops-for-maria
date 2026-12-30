@@ -3,6 +3,8 @@
 // prompt, so this server checks sign-in itself.
 import http from 'node:http';
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { COOKIE, MAX_AGE, issueToken, passwordMatches, signedIn } from './lib/auth.mjs';
@@ -10,6 +12,9 @@ import { readRowDocument, readTracker, statusLabels } from './lib/tracker.mjs';
 import { getCareerOpsRoot } from '../path-resolver.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+const STATES_FILE = path.join(HERE, '..', 'templates', 'states.yml');
+const SET_STATUS = path.join(HERE, '..', 'set-status.mjs');
+const run = promisify(execFile);
 
 const PUBLIC_FILES = {
   '/app/styles.css': 'text/css',
@@ -73,7 +78,7 @@ export function createApp({ root, password, syncStatusFile }) {
     if (req.method === 'GET' && pathname === '/app/api/jobs') {
       return json(res, {
         ...readTracker(root),
-        statuses: statusLabels(path.join(HERE, '..', 'templates', 'states.yml')),
+        statuses: statusLabels(STATES_FILE),
         warning: syncWarning(),
       });
     }
@@ -81,6 +86,22 @@ export function createApp({ root, password, syncStatusFile }) {
     if (req.method === 'GET' && doc) {
       const text = readRowDocument(root, doc[1], doc[2]);
       return text === null ? json(res, { error: 'Not found' }, 404) : json(res, { text });
+    }
+    // Changes go through career-ops' own set-status.mjs, which keeps
+    // data/status-log.tsv by date. The app's log adds the time of day.
+    const change = pathname.match(/^\/app\/api\/jobs\/(\d+)\/status$/);
+    if (req.method === 'POST' && change) {
+      const [, id] = change;
+      const status = await body(req, 40);
+      if (!statusLabels(STATES_FILE).includes(status)) return json(res, { error: 'Unknown status' }, 400);
+      const row = readTracker(root).rows.find((r) => r['#'] === id);
+      if (!row) return json(res, { error: 'Not found' }, 404);
+      if (row.Status === status) return json(res, { status });
+      await run(process.execPath, [SET_STATUS, '--row', id, status, '--source', 'web', '--detach-jd-archive', '--json'], {
+        env: { ...process.env, CAREER_OPS_ROOT: root }, timeout: 30_000,
+      });
+      appendFileSync(path.join(root, 'data', 'app-status-log.csv'), `${new Date().toISOString()},${id},${row.Status},${status}\n`);
+      return json(res, { status });
     }
     // When the app is opened and closed, to tune the hours the server is kept awake.
     if (req.method === 'POST' && pathname === '/app/api/usage') {

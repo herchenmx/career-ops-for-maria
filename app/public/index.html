@@ -20,12 +20,24 @@
     <select id="status" aria-label="Status"><option value="">All statuses</option></select>
   </div>
   <main>
+    <ul id="cards"></ul>
     <table>
       <thead><tr></tr></thead>
       <tbody></tbody>
     </table>
     <p id="empty" hidden></p>
   </main>
+  <dialog id="job">
+    <div class="doc-head">
+      <div><h2></h2><p class="job-role"></p></div>
+      <form method="dialog"><button aria-label="Close">✕</button></form>
+    </div>
+    <div class="job-body">
+      <div class="job-status"></div>
+      <div class="actions"></div>
+      <dl></dl>
+    </div>
+  </dialog>
   <dialog id="doc">
     <div class="doc-head">
       <h2></h2>

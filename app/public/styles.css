@@ -17,7 +17,6 @@ table { width: 100%; border-collapse: collapse; background: var(--card); }
 th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .cell { padding: 3px 10px; color: var(--accent); }
-.status { white-space: nowrap; font-weight: 600; }
 dialog { width: min(760px, 94vw); max-height: 88vh; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); }
 dialog::backdrop { background: rgb(0 0 0 / .5); }
 .doc-head { position: sticky; top: 0; display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 12px 16px; background: var(--card); border-bottom: 1px solid var(--line); }
@@ -27,17 +26,35 @@ dialog::backdrop { background: rgb(0 0 0 / .5); }
 .login form { display: grid; gap: 10px; width: min(320px, 100%); }
 .wrong { display: none; color: #d0021b; margin: 0; }
 .wrong:target { display: block; }
-/* Phone: one card per job. */
+#cards, #job .job-role { display: none; }
+.pill { display: inline-block; white-space: nowrap; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: rgb(120 130 145 / .18); }
+.pill.applied { background: rgb(31 111 214 / .16); }
+.pill.interview, .pill.assessment, .pill.responded { background: rgb(214 140 0 / .24); }
+.pill.offer, .pill.hired { background: rgb(30 150 70 / .24); }
+.pill.rejected, .pill.discarded, .pill.skip { background: rgb(120 130 145 / .14); color: var(--muted); }
+#job { width: min(520px, 94vw); }
+select.pill { font-size: 13px; padding: 5px 8px; border: 0; cursor: pointer; }
+select.pill option { color: var(--ink); background: var(--card); }
+.job-status select.pill { font-size: 15px; padding: 9px 12px; }
+#job .job-role { display: block; margin: 2px 0 0; color: var(--muted); }
+.job-body { padding: 16px; }
+.actions { display: grid; gap: 8px; margin: 16px 0; }
+.actions .cell { display: block; width: 100%; padding: 13px; text-align: center; font-weight: 600; text-decoration: none; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; }
+dt { color: var(--muted); }
+dd { margin: 0; overflow-wrap: anywhere; }
+/* Phone: a short list; tapping a job opens its details from the bottom. */
 @media (max-width: 700px) {
-  table, tbody, tr, td { display: block; }
-  thead { display: none; }
-  table { background: none; }
-  tr { display: flex; flex-wrap: wrap; column-gap: 12px; row-gap: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
-  td { border: 0; padding: 0; }
-  td::before { content: attr(data-column) " "; color: var(--muted); font-size: 12px; }
-  td[data-column="Company"], td[data-column="Role"] { width: 100%; }
-  td[data-column="Company"] { font-weight: 700; font-size: 17px; }
-  td[data-column="Company"]::before, td[data-column="Role"]::before, td[data-column="Status"]::before { content: none; }
-  td[data-column="Notes"] { width: 100%; }
-  td[data-column="#"], td[data-blank] { display: none; }
+  body { padding: 12px; }
+  table { display: none; }
+  #cards { display: block; list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  #cards:empty { display: none; }
+  #cards li + li { border-top: 1px solid var(--line); }
+  #cards button { display: grid; gap: 2px; width: 100%; padding: 12px 14px; text-align: left; border: 0; border-radius: 0; background: none; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .top strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .role, .meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .meta { font-size: 13px; color: var(--muted); }
+  .job-body { padding-bottom: 32px; }
+  dialog, #job { width: 100%; max-width: 100%; max-height: 90vh; margin: auto 0 0; border-radius: 18px 18px 0 0; border-width: 1px 0 0; }
 }

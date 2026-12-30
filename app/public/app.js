@@ -26,6 +26,31 @@ async function showDocument(row, kind, title) {
   }
 }
 
+function statusSelect(row) {
+  const options = [...new Set([...data.statuses, row.Status])];
+  const select = el('select', { className: `pill ${tone(row.Status)}`, ariaLabel: `Status of ${row.Company}` },
+    ...options.map((s) => el('option', { value: s }, s)));
+  select.value = row.Status;
+  select.addEventListener('change', async () => {
+    select.disabled = true;
+    try {
+      const res = await fetch(`/app/api/jobs/${encodeURIComponent(row['#'])}/status`, { method: 'POST', body: select.value });
+      if (res.status === 401) { location.href = '/app/login.html'; return; }
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      row.Status = select.value;
+      select.className = `pill ${tone(row.Status)}`;
+      render();
+      load().catch(() => {});
+    } catch {
+      select.value = row.Status;
+      alert('The status was not saved. Try again.');
+    } finally {
+      select.disabled = false;
+    }
+  });
+  return select;
+}
+
 // Markdown links become real links; only http(s) targets are clickable.
 function richText(value) {
   const out = [];
@@ -44,6 +69,46 @@ function richText(value) {
 const blank = (value) => !value || value === '—';
 const button = (label, onclick) => el('button', { type: 'button', className: 'cell', onclick }, label);
 
+const has = (row, column) => !blank(row[column]) && !['N/A', '❌'].includes(row[column]);
+const hasReport = (row) => String(row.Report).includes('reports/');
+const tone = (status) => status.toLowerCase().replace(/[^a-z]/g, '');
+const shortDate = (value) => {
+  const date = new Date(`${value}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+};
+
+// Phone: the list shows what tells jobs apart. Everything else is one tap away.
+function card(row) {
+  const meta = [shortDate(row.Date), has(row, 'Score') ? row.Score : '', has(row, 'Notes') ? row.Notes : ''].filter(Boolean);
+  return el('li', {}, el('button', { type: 'button', onclick: () => showJob(row) },
+    el('span', { className: 'top' },
+      el('strong', {}, row.Company),
+      el('span', { className: `pill ${tone(row.Status)}` }, row.Status)),
+    el('span', { className: 'role' }, row.Role),
+    el('span', { className: 'meta' }, meta.join(' · '))));
+}
+
+function showJob(row) {
+  const dialog = $('#job');
+  dialog.querySelector('h2').textContent = row.Company;
+  dialog.querySelector('.job-role').textContent = row.Role;
+  dialog.querySelector('.job-status').replaceChildren(statusSelect(row));
+
+  const actions = [];
+  if (String(row.JD).includes('jds/')) actions.push(button('Job description', () => showDocument(row, 'jd', 'Job description')));
+  if (hasReport(row)) actions.push(button('Evaluation', () => showDocument(row, 'report', 'Evaluation')));
+  const posting = String(row.URL || '').match(/https?:\/\/[^\s)|]+/)?.[0];
+  if (posting) actions.push(el('a', { className: 'cell', href: posting, target: '_blank', rel: 'noopener noreferrer' }, 'Open posting'));
+  dialog.querySelector('.actions').replaceChildren(...actions);
+
+  // Every other filled column, so ones added later show up without changes here.
+  const shownAbove = ['#', 'Company', 'Role', 'Status', 'JD', 'URL', 'Report'];
+  dialog.querySelector('dl').replaceChildren(...data.columns
+    .filter((column) => !shownAbove.includes(column) && has(row, column))
+    .flatMap((column) => [el('dt', {}, column), el('dd', {}, ...richText(row[column]))]));
+  dialog.showModal();
+}
+
 function cell(row, column) {
   const value = row[column] || '';
   if (column === 'JD' && value.includes('jds/')) return [button('View', () => showDocument(row, 'jd', 'Job description'))];
@@ -56,7 +121,7 @@ function cell(row, column) {
       dialog.showModal();
     })];
   }
-  if (column === 'Status') return [el('span', { className: 'status' }, value)];
+  if (column === 'Status') return [statusSelect(row)];
   return blank(value) ? ['—'] : richText(value);
 }
 
@@ -66,12 +131,11 @@ function render() {
   const shown = data.rows.filter((row) =>
     (!status || row.Status === status) &&
     (!query || `${row.Company}\n${row.Role}`.toLowerCase().includes(query)));
-  $('tbody').replaceChildren(...shown.map((row) => el('tr', {}, ...data.columns.map((column) => {
-    const td = el('td', {}, ...cell(row, column));
-    td.dataset.column = column;
-    if (blank(row[column]) && column !== 'Score') td.dataset.blank = '';
-    return td;
-  }))));
+  $('tbody').replaceChildren(...shown.map((row) => el('tr', {}, ...data.columns.map((column) =>
+    el('td', {}, ...cell(row, column))))));
+  $('#cards').replaceChildren(...shown.map((row, i) => ({ row, i }))
+    .sort((a, b) => String(b.row.Date).localeCompare(String(a.row.Date)) || b.i - a.i)
+    .map(({ row }) => card(row)));
   $('#count').textContent = `${shown.length} of ${data.rows.length}`;
   $('#empty').hidden = shown.length > 0;
   $('#empty').textContent = data.rows.length ? 'No job matches.' : 'No jobs yet.';
