@@ -113,7 +113,9 @@ function showJob(row) {
   const actions = [];
   if (hasReport(row)) actions.push(button('Evaluation', () => showDocument(row, 'report', 'Evaluation')));
   const posting = String(row.URL || '').match(/https?:\/\/[^\s)|]+/)?.[0];
-  if (posting) actions.push(el('a', { className: 'cell', href: posting, target: '_blank', rel: 'noopener noreferrer' }, 'Open posting'));
+  const link = dialog.querySelector('.posting');
+  link.hidden = !posting;
+  if (posting) link.href = posting;
   dialog.querySelector('.actions').replaceChildren(...actions);
 
   // Every other filled column, so ones added later show up without changes here.
@@ -123,6 +125,7 @@ function showJob(row) {
     .flatMap((column) => [el('dt', {}, column), el('dd', {}, ...richText(row[column]))]));
   showDescription(row, dialog.querySelector('.job-description'));
   dialog.showModal();
+  dialog.focus(); // otherwise the status dropdown is highlighted on opening
   dialog.scrollTop = 0;
 }
 
@@ -170,6 +173,36 @@ async function load() {
   $('#warning').hidden = !data.warning;
   render();
 }
+
+// Tapping outside closes a pop-up; on a phone, so does swiping it down.
+function closable(dialog) {
+  dialog.addEventListener('click', (e) => {
+    const box = dialog.getBoundingClientRect();
+    const outside = e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom;
+    if (e.target === dialog && outside) dialog.close();
+  });
+  let start = null;
+  let distance = 0;
+  const reset = () => { start = null; distance = 0; dialog.style.transform = ''; };
+  dialog.addEventListener('touchstart', (e) => {
+    reset();
+    // Only from the top of the sheet, so scrolling a long description still works.
+    if (dialog.scrollTop <= 0 && matchMedia('(max-width: 700px)').matches) start = e.touches[0].clientY;
+  }, { passive: true });
+  dialog.addEventListener('touchmove', (e) => {
+    if (start === null) return;
+    distance = e.touches[0].clientY - start;
+    if (distance <= 0) return reset();
+    e.preventDefault();
+    dialog.style.transform = `translateY(${distance}px)`;
+  }, { passive: false });
+  dialog.addEventListener('touchend', () => {
+    if (distance > 90) dialog.close();
+    reset();
+  });
+  dialog.addEventListener('touchcancel', reset);
+}
+document.querySelectorAll('dialog').forEach(closable);
 
 const logUsage = (event) => navigator.sendBeacon('/app/api/usage', event);
 
