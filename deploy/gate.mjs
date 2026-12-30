@@ -31,7 +31,44 @@ const WARN_JS = `(async function check(){
   setTimeout(check, 10000);
 })();`;
 
+// TEST: does a request from this server to its own public address keep a free
+// Render service awake? Pings every 12.5 minutes for two hours after a start,
+// then stops. The log lines are the evidence.
+const PING_EVERY = 12.5 * 60 * 1000;
+const PING_FOR = 2 * 60 * 60 * 1000;
+const PING_AGENT = 'career-ops-self-ping';
+const { RENDER_EXTERNAL_URL } = process.env;
+if (RENDER_EXTERNAL_URL) {
+  const started = Date.now();
+  const timer = setInterval(async () => {
+    if (Date.now() - started > PING_FOR) {
+      clearInterval(timer);
+      console.log('self-ping: test window over, no more pings');
+      return;
+    }
+    const minute = ((Date.now() - started) / 60000).toFixed(1);
+    try {
+      const r = await fetch(`${RENDER_EXTERNAL_URL}/healthz`, { headers: { 'user-agent': PING_AGENT }, signal: AbortSignal.timeout(90000) });
+      console.log(`self-ping: minute ${minute}, status ${r.status}`);
+    } catch (e) {
+      console.log(`self-ping: minute ${minute}, failed (${e.message})`);
+    }
+  }, PING_EVERY);
+}
+
+// Logs outside visits, at most once a minute, so the test can tell whether
+// someone else kept the server awake. Render's own health checks are left out.
+let lastVisitLog = 0;
+function logVisit(req) {
+  const agent = String(req.headers['user-agent'] || '');
+  if (agent === PING_AGENT || agent.startsWith('Render/')) return;
+  if (Date.now() - lastVisitLog < 60000) return;
+  lastVisitLog = Date.now();
+  console.log(`visit: ${req.method} ${String(req.url).split('?')[0].slice(0, 80)}`);
+}
+
 http.createServer((req, res) => {
+  logVisit(req);
   if (req.url === '/healthz') return res.end('ok');
   if (!authorised(req)) {
     const delay = req.headers.authorization ? 1500 : 0; // slows password guessing
