@@ -17,7 +17,7 @@ Saves are pushed to the private repo within seconds; it is pulled every minute.
 |---|---|
 | `render.yaml` | Render Blueprint: service `career-ops`, Docker, free plan, Frankfurt, deploys on each commit |
 | `deploy/Dockerfile`, `deploy/start.sh` | Build the server; fetch the private repo, link the files, start everything |
-| `deploy/gate.mjs` | Password gate (any username, `APP_PASSWORD` of at least 15 characters) and a red warning bar if saving fails. Temporary test: pings its own public address every 12.5 minutes for two hours after each start, and logs pings and visits |
+| `deploy/gate.mjs` | Password gate (any username, `APP_PASSWORD` of at least 15 characters) and a red warning bar if saving fails. Pings its own public address every 12.5 minutes from 8:30 to midnight (German time) so the free server does not sleep; a workflow in the private repo wakes it in the morning |
 | `deploy/sync.sh` | Commits and pushes web changes to the private repo every 5 seconds; pulls every 60 seconds |
 | `personal/link.sh` | Links personal files into the private repo |
 | `personal/session-start.sh`, `.claude/settings.json` | Set up Claude Code cloud sessions |
