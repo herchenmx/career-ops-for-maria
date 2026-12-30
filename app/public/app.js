@@ -51,6 +51,30 @@ function statusSelect(row) {
   return select;
 }
 
+function editNotes(row, after) {
+  const form = $('#note-form');
+  const was = blank(row.Notes) ? '' : row.Notes;
+  $('#notes h2').textContent = `Notes · ${row.Company}`;
+  form.notes.value = form.notes.defaultValue = was;
+  problem(form.querySelector('.problem'), '');
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    busy(form, 'Saving…', async () => {
+      try {
+        const saved = await send(`/app/api/jobs/${encodeURIComponent(row['#'])}/notes`, JSON.stringify({ was, notes: form.notes.value }));
+        row.Notes = saved.notes;
+      } catch (error) {
+        return problem(form.querySelector('.problem'), error.message);
+      }
+      $('#notes').close();
+      render();
+      after?.();
+      load().catch(() => {});
+    });
+  };
+  $('#notes').showModal();
+}
+
 // Markdown links become real links; only http(s) targets are clickable.
 function richText(value) {
   const out = [];
@@ -99,13 +123,14 @@ async function showDescription(row, box) {
   if (box.dataset.id === row['#']) box.textContent = text; // another job may be open by now
 }
 
-function showJob(row) {
+function fillJob(row) {
   const dialog = $('#job');
   dialog.querySelector('h2').textContent = row.Company;
   dialog.querySelector('.job-role').textContent = row.Role;
   dialog.querySelector('.job-status').replaceChildren(statusSelect(row));
 
   const actions = [];
+  actions.push(button(blank(row.Notes) ? 'Add note' : 'Edit note', () => editNotes(row, () => fillJob(row))));
   if (hasReport(row)) actions.push(button('Evaluation', () => showDocument(row, 'report', 'Evaluation')));
   const posting = String(row.URL || '').match(/https?:\/\/[^\s)|]+/)?.[0];
   const link = dialog.querySelector('.posting');
@@ -119,6 +144,11 @@ function showJob(row) {
     .filter((column) => !shownAbove.includes(column) && has(row, column))
     .flatMap((column) => [el('dt', {}, column), el('dd', {}, ...richText(row[column]))]));
   showDescription(row, dialog.querySelector('.job-description'));
+}
+
+function showJob(row) {
+  const dialog = $('#job');
+  fillJob(row);
   dialog.showModal();
   dialog.focus(); // otherwise the status dropdown is highlighted on opening
   dialog.scrollTop = 0;
@@ -139,6 +169,9 @@ function cell(row, column) {
     })];
   }
   if (column === 'Status') return [statusSelect(row)];
+  if (column === 'Notes') {
+    return [...(blank(value) ? [] : [...richText(value), ' ']), button(blank(value) ? 'Add' : 'Edit', () => editNotes(row))];
+  }
   return blank(value) ? ['—'] : richText(value);
 }
 
@@ -173,11 +206,13 @@ async function load() {
 
 // Tapping outside closes a pop-up; on a phone, so does swiping it down.
 function closable(dialog) {
+  const typing = () => (dialog.id === 'add' && !jobForm.hidden) ||
+    (dialog.id === 'notes' && $('#note-form').notes.value !== $('#note-form').notes.defaultValue);
   dialog.addEventListener('click', (e) => {
     const box = dialog.getBoundingClientRect();
     const outside = e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom;
     // A tap outside does not throw away a job being added.
-    if (e.target === dialog && outside && !(dialog.id === 'add' && !jobForm.hidden)) dialog.close();
+    if (e.target === dialog && outside && !typing()) dialog.close();
   });
   let start = null;
   let distance = 0;
@@ -185,7 +220,7 @@ function closable(dialog) {
   dialog.addEventListener('touchstart', (e) => {
     reset();
     // Only from the top of the sheet, so scrolling a long description still works.
-    if (dialog.scrollTop <= 0 && !(dialog.id === 'add' && !jobForm.hidden) && matchMedia('(max-width: 700px)').matches) start = e.touches[0].clientY;
+    if (dialog.scrollTop <= 0 && !typing() && matchMedia('(max-width: 700px)').matches) start = e.touches[0].clientY;
   }, { passive: true });
   dialog.addEventListener('touchmove', (e) => {
     if (start === null) return;

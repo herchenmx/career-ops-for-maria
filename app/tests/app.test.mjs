@@ -124,3 +124,33 @@ test('a job is added once, with its description linked', async () => {
   assert.match((await (await get(`/app/api/jobs/${id}/jd`)).json()).text, /Build things\./);
   assert.equal((await post(job)).status, 409);
 });
+
+test('notes are edited, cleared, and never overwrite a newer note', async () => {
+  const post = (was, notes, headers = { cookie }) => fetch(`${base}/app/api/jobs/2/notes`, { method: 'POST', body: JSON.stringify({ was, notes }), headers });
+  const row = async () => (await (await get('/app/api/jobs')).json()).rows.find((r) => r['#'] === '2');
+  const { Notes: first = '', Status: status } = await row();
+  const was = first === '—' ? '' : first;
+  assert.equal((await post(was, 'x', {})).status, 401);
+  for (const [from, to, stored] of [
+    [was, 'Call Sam; send CV', 'Call Sam; send CV'],
+    ['Call Sam; send CV', 'Call Sam', 'Call Sam'],
+    ['Call Sam', 'Call Sam; then | wait\nMonday', 'Call Sam; then / wait Monday'],
+    ['Call Sam; then / wait Monday', '--dry-run', '--dry-run'],
+  ]) {
+    assert.equal((await post(from, to)).status, 200);
+    assert.equal((await row()).Notes, stored);
+  }
+  assert.equal((await post('stale', 'y')).status, 409);
+  assert.equal((await post('--dry-run', '')).status, 400);
+  assert.equal((await row()).Status, status);
+});
+
+test('notes can be emptied', async () => {
+  const post = (was, notes) => fetch(`${base}/app/api/jobs/1/notes`, { method: 'POST', body: JSON.stringify({ was, notes }), headers: { cookie } });
+  const row = async () => (await (await get('/app/api/jobs')).json()).rows.find((r) => r['#'] === '1');
+  const first = (await row()).Notes;
+  const was = !first || first === '—' ? '' : first;
+  assert.equal((await post(was, 'temporary')).status, 200);
+  assert.equal((await post('temporary', '')).status, 200);
+  assert.equal((await row()).Notes, '—');
+});

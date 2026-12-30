@@ -12,6 +12,7 @@ import { Duplicate, addJob } from './lib/add-job.mjs';
 import { fetchJob, jobUrl } from './lib/fetch-job.mjs';
 import { readRowDocument, readTracker, statusLabels } from './lib/tracker.mjs';
 import { getCareerOpsRoot } from '../path-resolver.mjs';
+import { cell } from '../tracker-utils.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const STATES_FILE = path.join(HERE, '..', 'templates', 'states.yml');
@@ -131,6 +132,29 @@ export function createApp({ root, password, syncStatusFile, fetchPosting = fetch
       });
       appendFileSync(path.join(root, 'data', 'app-status-log.csv'), `${new Date().toISOString()},${id},${row.Status},${status}\n`);
       return json(res, { status });
+    }
+    // Notes are saved through set-status.mjs too, leaving the status as it is.
+    // `was` is what the person started from, so a newer note is never overwritten.
+    const note = pathname.match(/^\/app\/api\/jobs\/(\d+)\/notes$/);
+    if (req.method === 'POST' && note) {
+      const [, id] = note;
+      let sent;
+      try { sent = JSON.parse(await body(req, 20_000)); } catch { sent = null; }
+      if (typeof sent?.notes !== 'string' || typeof sent.was !== 'string') return json(res, { error: 'Unreadable request' }, 400);
+      const row = readTracker(root).rows.find((r) => r['#'] === id);
+      if (!row) return json(res, { error: 'Not found' }, 404);
+      const old = row.Notes === undefined || row.Notes === '—' ? '' : row.Notes;
+      const notes = cell(sent.notes) || '';
+      if (old !== (sent.was === '—' ? '' : sent.was)) {
+        return json(res, { error: 'These notes were changed elsewhere. Close this, reload and try again.' }, 409);
+      }
+      if (notes === old) return json(res, { notes });
+      if (old.startsWith('--')) return json(res, { error: 'A note starting with -- cannot be changed here.' }, 400);
+      await run(process.execPath, [SET_STATUS, '--row', id, '--keep-status', ...(old ? ['--replace-note', old] : []),
+        `--note=${notes || '—'}`, '--source', 'web', '--json'], {
+        env: { ...process.env, CAREER_OPS_ROOT: root }, timeout: 30_000,
+      });
+      return json(res, { notes });
     }
     // When the app is opened and closed, to tune the hours the server is kept awake.
     if (req.method === 'POST' && pathname === '/app/api/usage') {
