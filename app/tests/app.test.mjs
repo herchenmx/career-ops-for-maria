@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readdirSync, symlinkSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { lstatSync, mkdtempSync, mkdirSync, readdirSync, symlinkSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { addJob } from '../lib/add-job.mjs';
 import { documentHtml, makePdf, readDocument, readWarnings, saveDraft, writeDraft } from '../lib/documents.mjs';
 import { evaluateJob } from '../lib/evaluate.mjs';
+import { readUserFile, saveUserFile } from '../lib/files.mjs';
+import { reportHtml } from '../lib/report-html.mjs';
 import { readRowDocument, readTracker } from '../lib/tracker.mjs';
 import { createApp } from '../server.mjs';
 import { issueToken, signedIn } from '../lib/auth.mjs';
@@ -258,4 +260,30 @@ test('only warnings that matter are shown', () => {
   const noise = '⚠️  No config/cv-facts.json — x\n⚠️  CV fact check warning: a.html\n- count not checked: y';
   assert.deepEqual(readWarnings(noise), []);
   assert.equal(readWarnings('⚠️  CV fact check warning: a.html\n- metric not found: 99%').length, 2);
+});
+
+test('CV and profile are edited safely, keeping the link into the private repo', () => {
+  const data = makeRoot();
+  const elsewhere = makeRoot();
+  mkdirSync(path.join(data, 'config'));
+  writeFileSync(path.join(elsewhere, 'profile.yml'), 'a: 1\n');
+  symlinkSync(path.join(elsewhere, 'profile.yml'), path.join(data, 'config', 'profile.yml'));
+  const { version } = readUserFile(data, 'profile');
+  assert.throws(() => saveUserFile(data, 'profile', 'a: [', version), /cannot be read/);
+  assert.throws(() => saveUserFile(data, 'profile', '  ', version), /empty/);
+  assert.throws(() => saveUserFile(data, 'profile', 'a: 2', 'old'), /changed elsewhere/);
+  saveUserFile(data, 'profile', 'a: 2', version);
+  assert.equal(readFileSync(path.join(elsewhere, 'profile.yml'), 'utf8'), 'a: 2\n');
+  assert.ok(lstatSync(path.join(data, 'config', 'profile.yml')).isSymbolicLink());
+});
+
+test('a report is formatted and any HTML in it stays text', () => {
+  const html = reportHtml('## A\n\n| x | y |\n|:--|--:|\n| 1 | 2 |\n\n<img src=x onerror=alert(1)> [j](javascript:alert(1))');
+  assert.match(html, /<h2>A<\/h2>[\s\S]*<table>/);
+  assert.doesNotMatch(html, /<img|href="javascript|style=/);
+});
+
+test('the files need a sign-in', async () => {
+  for (const key of ['cv', 'profile', 'notes']) assert.equal((await get(`/app/api/files/${key}`, {})).status, 401);
+  assert.equal((await get('/app/api/files/../secret.md')).status, 404);
 });

@@ -17,10 +17,16 @@ async function showDocument(row, kind, title) {
   const dialog = $('#doc');
   const body = dialog.querySelector('.doc-body');
   dialog.querySelector('h2').textContent = `${title} · ${row.Company}`;
+  body.classList.remove('formatted');
   body.textContent = 'Loading…';
   dialog.showModal();
   try {
-    body.textContent = (await api(`/app/api/jobs/${encodeURIComponent(row['#'])}/${kind}`)).text;
+    const found = await api(`/app/api/jobs/${encodeURIComponent(row['#'])}/${kind}`);
+    // The server makes the report's HTML and leaves any HTML inside it as text.
+    if (found.html) {
+      body.classList.add('formatted');
+      body.innerHTML = found.html;
+    } else body.textContent = found.text;
   } catch {
     body.textContent = 'This file could not be opened.';
   }
@@ -42,6 +48,7 @@ async function startEvaluation(id) {
 function offerEvaluation(row) {
   const dialog = $('#doc');
   const body = dialog.querySelector('.doc-body');
+  body.classList.remove('formatted');
   dialog.querySelector('h2').textContent = `Evaluation · ${row.Company}`;
   if (evaluating(row)) body.textContent = 'The evaluation is running. It takes a few minutes; you can close this.';
   else if (!canEvaluate(row)) body.textContent = 'There is no saved job description to evaluate.';
@@ -143,8 +150,7 @@ async function loadEditor() {
 }
 
 const showPreview = () => { $('#preview').src = `${docUrl('preview')}?${Date.now()}`; };
-const fitPreview = () => {
-  const frame = $('#preview');
+const fitPreview = (frame) => {
   const page = frame.contentDocument?.documentElement;
   if (!page || !frame.parentElement.clientWidth) return;
   const scale = Math.min(1, frame.parentElement.clientWidth / 794);
@@ -152,8 +158,9 @@ const fitPreview = () => {
   frame.style.transform = `scale(${scale})`;
   frame.parentElement.style.height = `${page.offsetHeight * scale}px`;
 };
-$('#preview').addEventListener('load', fitPreview);
-addEventListener('resize', fitPreview);
+const fitPreviews = () => document.querySelectorAll('iframe').forEach(fitPreview);
+document.querySelectorAll('iframe').forEach((frame) => frame.addEventListener('load', () => fitPreview(frame)));
+addEventListener('resize', fitPreviews);
 
 async function saveDraft() {
   if (!changed()) return;
@@ -194,6 +201,56 @@ $('#editor').addEventListener('close', () => {
   if (changed()) send(docUrl('draft'), JSON.stringify({ language: editorForm.language.value, draft: draftNow() }))
     .catch(() => alert('Your last changes were not saved.'));
 });
+
+// Editing the CV and profile files.
+const fileForm = $('#file-form');
+let openFile = null; // { key, saved, version }
+const fileChanged = () => Boolean(openFile) && fileForm.text.value !== openFile.saved;
+const mayDiscard = () => !fileChanged() || confirm('Discard your unsaved changes?');
+
+async function loadFile(key) {
+  openFile = null;
+  problem($('#files .problem'), '');
+  fileForm.text.value = '';
+  fileForm.text.disabled = true;
+  $('#files .preview-area').hidden = key !== 'cv';
+  const found = await api(`/app/api/files/${key}`);
+  if (fileForm.file.value !== key) return; // another file was chosen meanwhile
+  fileForm.text.value = found.text;
+  fileForm.text.disabled = false;
+  openFile = { key, version: found.version, saved: fileForm.text.value };
+  if (key === 'cv') $('#file-preview').src = `/app/api/files/cv/preview?${Date.now()}`;
+}
+const showFile = (key) => loadFile(key).catch(() => problem($('#files .problem'), 'The file could not be opened.'));
+
+$('#files-open').addEventListener('click', () => {
+  fileForm.file.value = 'cv';
+  $('#files').showModal();
+  showFile('cv');
+});
+fileForm.file.addEventListener('change', () => {
+  const next = fileForm.file.value;
+  if (!mayDiscard()) fileForm.file.value = openFile.key;
+  else showFile(next);
+});
+fileForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!openFile) return;
+  busy(fileForm, 'Saving…', async () => {
+    const { key, version } = openFile;
+    const text = fileForm.text.value;
+    try {
+      const saved = await send(`/app/api/files/${key}`, JSON.stringify({ text, version }));
+      openFile = { key, version: saved.version, saved: text };
+      problem($('#files .problem'), 'Saved.');
+      if (key === 'cv') $('#file-preview').src = `/app/api/files/cv/preview?${Date.now()}`;
+    } catch (error) {
+      problem($('#files .problem'), error.message);
+    }
+  });
+});
+$('#files-close').addEventListener('click', () => { if (mayDiscard()) $('#files').close(); });
+$('#files').addEventListener('cancel', (e) => { if (!mayDiscard()) e.preventDefault(); });
 
 function editNotes(row, after) {
   const form = $('#note-form');
@@ -364,7 +421,7 @@ async function load() {
 
 // Tapping outside closes a pop-up; on a phone, so does swiping it down.
 function closable(dialog) {
-  const typing = () => dialog.id === 'editor' || (dialog.id === 'add' && !jobForm.hidden) ||
+  const typing = () => dialog.id === 'editor' || dialog.id === 'files' || (dialog.id === 'add' && !jobForm.hidden) ||
     (dialog.id === 'notes' && $('#note-form').notes.value !== $('#note-form').notes.defaultValue);
   dialog.addEventListener('click', (e) => {
     const box = dialog.getBoundingClientRect();

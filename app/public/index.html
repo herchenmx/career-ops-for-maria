@@ -13,6 +13,7 @@
   <header>
     <h1>Jobs</h1>
     <span id="count"></span>
+    <button type="button" id="files-open">CV &amp; profile</button>
     <button type="button" id="add-open">+ Add job</button>
   </header>
   <p id="warning" role="alert" hidden></p>
@@ -104,6 +105,29 @@
           <button type="button" id="update-preview">Update preview</button>
           <button class="primary">Save as PDF</button>
         </div>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="files" class="wide" tabindex="-1">
+    <div class="doc-head">
+      <h2>CV &amp; profile</h2>
+      <button type="button" id="files-close" aria-label="Close">✕</button>
+    </div>
+    <form id="file-form">
+      <div class="toolbar">
+        <label>File <select name="file">
+          <option value="cv">CV</option>
+          <option value="profile">Profile settings</option>
+          <option value="notes">Profile notes</option>
+        </select></label>
+      </div>
+      <p class="problem" role="status" hidden></p>
+      <div class="draft">
+        <div class="fields"><textarea name="text" class="cv-text" aria-label="File text" spellcheck="true"></textarea></div>
+        <div class="preview-area">
+          <div class="page"><iframe id="file-preview" title="Preview of the saved CV" sandbox="allow-same-origin"></iframe></div>
+        </div>
+        <div class="draft-actions"><button class="primary">Save</button></div>
       </div>
     </form>
   </dialog>

@@ -110,13 +110,15 @@ async function letterHtml(root, row, { language, draft }) {
   return language === 'en' || (!language && !german) ? html : html.replace('Cover Letter: ', '');
 }
 
+// On screen: the same text width as the printed page (A4 less 0.6in margins).
+export const ON_SCREEN_CSS = '\nhtml{width:794px;box-sizing:border-box;padding:57.6px;background:#fff}body{margin:0 auto}';
+
 /** The page the PDF is printed from, made from the saved draft. */
 export async function documentHtml(root, id, kind, { preview = false } = {}) {
   const row = findRow(root, id);
   const document = readDocument(root, id, kind);
   if (!document.draft) throw new EvaluationError('There is no draft yet.');
-  // On screen: the same text width as the printed page (A4 less 0.6in margins).
-  const onScreen = preview ? '\nhtml{width:794px;box-sizing:border-box;padding:57.6px;background:#fff}body{margin:0 auto}' : '';
+  const onScreen = preview ? ON_SCREEN_CSS : '';
   if (kind === 'cv') {
     return cvDocument(document.draft, `CV - ${row.Company}`, { fontBase: preview ? '/app/fonts' : './fonts', extraCss: onScreen });
   }

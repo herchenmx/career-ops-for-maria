@@ -9,7 +9,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { COOKIE, MAX_AGE, issueToken, passwordMatches, signedIn } from './lib/auth.mjs';
 import { Duplicate, addJob } from './lib/add-job.mjs';
-import { KINDS, documentHtml, makePdf, pdfPath, readDocument, saveDraft, startWriting, writeDraft, writing } from './lib/documents.mjs';
+import { cvDocument } from './lib/cv-markdown.mjs';
+import { FILES, FileProblem, readUserFile, saveUserFile } from './lib/files.mjs';
+import { reportHtml } from './lib/report-html.mjs';
+import { KINDS, ON_SCREEN_CSS, documentHtml, makePdf, pdfPath, readDocument, saveDraft, startWriting, writeDraft, writing } from './lib/documents.mjs';
 import { EvaluationError, blocker, evaluateJob, evaluations, startEvaluation } from './lib/evaluate.mjs';
 import { fetchJob, jobUrl } from './lib/fetch-job.mjs';
 import { readRowDocument, readTracker, statusLabels } from './lib/tracker.mjs';
@@ -98,7 +101,8 @@ export function createApp({ root, password, syncStatusFile, fetchPosting = fetch
     const doc = pathname.match(/^\/app\/api\/jobs\/(\d+)\/(jd|report)$/);
     if (req.method === 'GET' && doc) {
       const text = readRowDocument(root, doc[1], doc[2]);
-      return text === null ? json(res, { error: 'Not found' }, 404) : json(res, { text });
+      if (text === null) return json(res, { error: 'Not found' }, 404);
+      return json(res, doc[2] === 'report' ? { text, html: reportHtml(text) } : { text });
     }
     if (req.method === 'POST' && pathname === '/app/api/fetch') {
       const url = jobUrl(await body(req, 4000));
@@ -203,6 +207,25 @@ export function createApp({ root, password, syncStatusFile, fetchPosting = fetch
       } catch (e) {
         if (e instanceof EvaluationError) return json(res, { error: e.message }, 409);
         throw e;
+      }
+    }
+    const userFile = pathname.match(/^\/app\/api\/files\/(cv|profile|notes)(\/preview)?$/);
+    if (userFile && Object.hasOwn(FILES, userFile[1])) {
+      const [, key, preview] = userFile;
+      if (req.method === 'GET' && preview && key === 'cv') {
+        const page = cvDocument(readUserFile(root, key).text, 'CV', { fontBase: '/app/fonts', extraCss: ON_SCREEN_CSS });
+        return send(res, 200, 'text/html', page, { 'Content-Security-Policy': PREVIEW_CSP });
+      }
+      if (req.method === 'GET' && !preview) return json(res, readUserFile(root, key));
+      if (req.method === 'POST' && !preview) {
+        let sent;
+        try { sent = JSON.parse(await body(req, 200_000)); } catch { return json(res, { error: 'Unreadable request' }, 400); }
+        try {
+          return json(res, saveUserFile(root, key, sent?.text, sent?.version));
+        } catch (e) {
+          if (e instanceof FileProblem) return json(res, { error: e.message }, 409);
+          throw e;
+        }
       }
     }
     // When the app is opened and closed, to tune the hours the server is kept awake.

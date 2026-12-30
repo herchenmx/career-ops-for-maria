@@ -27,7 +27,8 @@ dialog::backdrop { background: rgb(0 0 0 / .5); }
 .wrong { display: none; color: #d0021b; margin: 0; }
 .wrong:target { display: block; }
 #cards, #job .job-role { display: none; }
-#add-open { margin-left: auto; align-self: center; }
+#files-open { margin-left: auto; align-self: center; }
+#add-open { align-self: center; }
 #add, #notes { width: min(520px, 94vw); }
 #add:focus { outline: none; }
 .fields { display: grid; gap: 14px; padding: 16px; }
@@ -61,25 +62,36 @@ dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margi
 dt { color: var(--muted); }
 dd { margin: 0; overflow-wrap: anywhere; }
 .job-description { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
-#editor { width: min(1200px, 96vw); max-height: 94vh; }
-#editor:focus { outline: none; }
-#editor .doc-head { z-index: 1; }
+#editor, #files { width: min(1200px, 96vw); max-height: 94vh; }
+#editor:focus, #files:focus { outline: none; }
+#editor .doc-head, #files .doc-head { z-index: 1; }
 #editor .doc-head form { display: block; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; }
 .toolbar a { text-decoration: none; border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; }
-.working, #editor .problem { margin: 0 16px 12px; white-space: pre-wrap; }
+.working, #editor .problem, #files .problem { margin: 0 16px 12px; white-space: pre-wrap; }
 .draft { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 16px; padding: 0 16px 16px; }
 .draft .fields { padding: 0; align-content: start; }
 .cv-text { height: 62vh; font: 13px/1.45 ui-monospace, monospace !important; }
 .preview-area { max-height: 62vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
 .page { overflow: hidden; }
-#preview { width: 794px; border: 0; display: block; transform-origin: 0 0; }
+.page iframe { width: 794px; border: 0; display: block; transform-origin: 0 0; }
 .draft-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 10px; position: sticky; bottom: 0; padding: 12px 0; background: var(--card); }
+
+.doc-body.formatted { white-space: normal; overflow-wrap: break-word; }
+.formatted h1 { font-size: 19px; }
+.formatted h2 { font-size: 16px; margin: 22px 0 8px; }
+.formatted h3 { font-size: 15px; }
+.formatted .table { overflow-x: auto; }
+.formatted table { font-size: 13px; }
+.formatted th, .formatted td { border: 1px solid var(--line); padding: 6px 8px; min-width: 6em; }
+.formatted th { text-transform: none; letter-spacing: 0; font-size: 13px; }
+.formatted pre { overflow-x: auto; }
+.formatted hr { border: 0; border-top: 1px solid var(--line); }
 
 /* Phone: a short list; tapping a job opens its details from the bottom. */
 @media (max-width: 700px) {
   body { padding: 12px; }
-  table { display: none; }
+  main table { display: none; }
   #cards { display: block; list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
   #cards:empty { display: none; }
   #cards li + li { border-top: 1px solid var(--line); }
@@ -99,5 +111,5 @@ dd { margin: 0; overflow-wrap: anywhere; }
   .cv-text { height: 40vh; }
   .preview-area { max-height: none; }
   .draft-actions .primary { flex: 1; }
-  dialog, #job, #add, #notes, #editor { width: 100%; max-width: 100%; max-height: 90vh; margin: auto 0 0; border-radius: 18px 18px 0 0; border-width: 1px 0 0; }
+  dialog, #job, #add, #notes, #editor, #files { width: 100%; max-width: 100%; max-height: 90vh; margin: auto 0 0; border-radius: 18px 18px 0 0; border-width: 1px 0 0; }
 }
