@@ -1,0 +1,43 @@
+:root { --ink: #1b2430; --muted: #66707d; --line: #dde3ea; --bg: #f5f7fa; --card: #fff; --accent: #1f4e79; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --ink: #e6ebf1; --muted: #98a3b0; --line: #2d3643; --bg: #11161d; --card: #19202a; --accent: #7db2e5; } }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 16px; font: 15px/1.45 system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+[hidden] { display: none !important; }
+h1 { font-size: 22px; margin: 0; }
+header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+#count, #empty { color: var(--muted); }
+#warning { background: #b00020; color: #fff; padding: 10px 12px; border-radius: 8px; font-weight: 600; }
+a { color: var(--accent); }
+input, select, button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; }
+button { cursor: pointer; }
+.filters { display: flex; gap: 8px; margin-bottom: 12px; }
+.filters input { flex: 1; min-width: 0; max-width: 420px; }
+main { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; background: var(--card); }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.cell { padding: 3px 10px; color: var(--accent); }
+.status { white-space: nowrap; font-weight: 600; }
+dialog { width: min(760px, 94vw); max-height: 88vh; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); }
+dialog::backdrop { background: rgb(0 0 0 / .5); }
+.doc-head { position: sticky; top: 0; display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 12px 16px; background: var(--card); border-bottom: 1px solid var(--line); }
+.doc-head h2 { font-size: 16px; margin: 0; }
+.doc-body { padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.login { display: grid; place-items: center; min-height: 90vh; }
+.login form { display: grid; gap: 10px; width: min(320px, 100%); }
+.wrong { display: none; color: #d0021b; margin: 0; }
+.wrong:target { display: block; }
+/* Phone: one card per job. */
+@media (max-width: 700px) {
+  table, tbody, tr, td { display: block; }
+  thead { display: none; }
+  table { background: none; }
+  tr { display: flex; flex-wrap: wrap; column-gap: 12px; row-gap: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+  td { border: 0; padding: 0; }
+  td::before { content: attr(data-column) " "; color: var(--muted); font-size: 12px; }
+  td[data-column="Company"], td[data-column="Role"] { width: 100%; }
+  td[data-column="Company"] { font-weight: 700; font-size: 17px; }
+  td[data-column="Company"]::before, td[data-column="Role"]::before, td[data-column="Status"]::before { content: none; }
+  td[data-column="Notes"] { width: 100%; }
+  td[data-column="#"], td[data-blank] { display: none; }
+}

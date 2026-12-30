@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run career-ops' own test suite (test-all.mjs) on a throwaway copy of the last
 # commit without this copy's additions, which that suite's repository rules were
-# never written for. web-ui/ has its own tests: run `npm test` there.
+# never written for. web-ui/ has its own tests: run `npm test` there; for app/: `node --test app/tests/*.test.mjs`.
 # Usage: bash personal/test-core.sh   (takes about 12 minutes; commit first)
 set -euo pipefail
 CODE="$(cd "$(dirname "$0")/.." && pwd)"
@@ -16,7 +16,7 @@ trap cleanup EXIT
 
 git clone -q "$CODE" "$T/repo"
 cd "$T/repo"
-git rm -rq web-ui deploy personal .githooks render.yaml
+git rm -rq app web-ui deploy personal .githooks render.yaml
 printf '@AGENTS.md\n' > CLAUDE.md
 git add CLAUDE.md
 git -c user.name=test -c user.email=test@localhost commit -qm "career-ops files only"

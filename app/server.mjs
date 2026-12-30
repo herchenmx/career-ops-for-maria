@@ -1,0 +1,109 @@
+// The job tracker app. It reads the same files as career-ops and is served under
+// /app. deploy/gate.mjs passes /app requests here without its own password
+// prompt, so this server checks sign-in itself.
+import http from 'node:http';
+import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { COOKIE, MAX_AGE, issueToken, passwordMatches, signedIn } from './lib/auth.mjs';
+import { readRowDocument, readTracker, statusLabels } from './lib/tracker.mjs';
+import { getCareerOpsRoot } from '../path-resolver.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+
+const PUBLIC_FILES = {
+  '/app/styles.css': 'text/css',
+  '/app/login.html': 'text/html',
+  '/app/manifest.webmanifest': 'application/manifest+json',
+  '/app/sw.js': 'text/javascript',
+  '/app/icon-192.png': 'image/png',
+  '/app/icon-512.png': 'image/png',
+};
+const PRIVATE_FILES = { '/app/': ['index.html', 'text/html'], '/app/app.js': ['app.js', 'text/javascript'] };
+
+const body = (req, limit = 10_000) => new Promise((resolve, reject) => {
+  let data = '';
+  req.on('data', (c) => { data += c; if (data.length > limit) { reject(new Error('too large')); req.destroy(); } });
+  req.on('end', () => resolve(data));
+  req.on('error', reject);
+});
+
+export function createApp({ root, password, syncStatusFile }) {
+  const send = (res, status, type, content, extra = {}) => {
+    res.writeHead(status, {
+      'Content-Type': type.startsWith('image/') ? type : `${type}; charset=utf-8`,
+      'Cache-Control': 'no-store',
+      'Content-Security-Policy': "default-src 'self'; frame-ancestors 'none'",
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+      ...extra,
+    });
+    res.end(content);
+  };
+  const json = (res, value, status = 200) => send(res, status, 'application/json', JSON.stringify(value));
+  const redirect = (res, to, extra = {}) => { res.writeHead(303, { Location: to, ...extra }); res.end(); };
+  const asset = (name) => readFileSync(path.join(HERE, 'public', name));
+  const syncWarning = () => { try { return readFileSync(syncStatusFile, 'utf8').trim(); } catch { return ''; } };
+
+  async function handle(req, res) {
+    const url = new URL(req.url, 'http://app');
+    const { pathname } = url;
+    if (pathname === '/app') return redirect(res, '/app/');
+    if (req.method === 'GET' && Object.hasOwn(PUBLIC_FILES, pathname)) {
+      return send(res, 200, PUBLIC_FILES[pathname], asset(pathname.slice('/app/'.length)));
+    }
+    if (req.method === 'POST' && pathname === '/app/login') {
+      const given = new URLSearchParams(await body(req)).get('password') || '';
+      if (!passwordMatches(password, given)) {
+        await new Promise((r) => setTimeout(r, 1500)); // slows password guessing
+        return redirect(res, '/app/login.html#wrong');
+      }
+      const secure = req.headers['x-forwarded-proto']?.startsWith('https') ? '; Secure' : '';
+      return redirect(res, '/app/', {
+        'Set-Cookie': `${COOKIE}=${issueToken(password)}; Path=/app; Max-Age=${MAX_AGE}; HttpOnly; SameSite=Lax${secure}`,
+      });
+    }
+    if (!signedIn(password, req.headers.cookie)) {
+      return pathname.startsWith('/app/api/') ? json(res, { error: 'Signed out' }, 401) : redirect(res, '/app/login.html');
+    }
+    if (req.method === 'GET' && Object.hasOwn(PRIVATE_FILES, pathname)) {
+      const [name, type] = PRIVATE_FILES[pathname];
+      return send(res, 200, type, asset(name));
+    }
+    if (req.method === 'GET' && pathname === '/app/api/jobs') {
+      return json(res, {
+        ...readTracker(root),
+        statuses: statusLabels(path.join(HERE, '..', 'templates', 'states.yml')),
+        warning: syncWarning(),
+      });
+    }
+    const doc = pathname.match(/^\/app\/api\/jobs\/(\d+)\/(jd|report)$/);
+    if (req.method === 'GET' && doc) {
+      const text = readRowDocument(root, doc[1], doc[2]);
+      return text === null ? json(res, { error: 'Not found' }, 404) : json(res, { text });
+    }
+    // When the app is opened and closed, to tune the hours the server is kept awake.
+    if (req.method === 'POST' && pathname === '/app/api/usage') {
+      const event = await body(req, 20);
+      if (event !== 'open' && event !== 'close') return json(res, { error: 'Unknown event' }, 400);
+      mkdirSync(path.join(root, 'data'), { recursive: true });
+      appendFileSync(path.join(root, 'data', 'app-usage.csv'), `${new Date().toISOString()},${event}\n`);
+      return send(res, 204, 'text/plain', '');
+    }
+    return json(res, { error: 'Not found' }, 404);
+  }
+
+  return http.createServer((req, res) => {
+    handle(req, res).catch((e) => {
+      console.error(`app: ${e.message}`);
+      if (!res.headersSent) json(res, { error: 'Something went wrong' }, 500);
+    });
+  });
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const { APP_PASSWORD, APP_PORT = '4318', SYNC_STATUS_FILE = '/tmp/sync-status' } = process.env;
+  if (!APP_PASSWORD) { console.error('app: APP_PASSWORD must be set.'); process.exit(1); }
+  createApp({ root: getCareerOpsRoot(), password: APP_PASSWORD, syncStatusFile: SYNC_STATUS_FILE })
+    .listen(Number(APP_PORT), '127.0.0.1', () => console.log(`app listening on ${APP_PORT}`));
+}

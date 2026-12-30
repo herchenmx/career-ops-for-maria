@@ -16,6 +16,7 @@ services:
         - .github/**
         - tests/**
         - web-ui/tests/**
+        - app/tests/**
     healthCheckPath: /healthz
     envVars:
       - key: APP_PASSWORD

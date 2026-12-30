@@ -4,7 +4,7 @@ import http from 'node:http';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-const { APP_PASSWORD, PORT = '10000', UPSTREAM_PORT = '4317', SYNC_STATUS_FILE = '/tmp/sync-status' } = process.env;
+const { APP_PASSWORD, PORT = '10000', UPSTREAM_PORT = '4317', APP_PORT = '4318', SYNC_STATUS_FILE = '/tmp/sync-status' } = process.env;
 if (!APP_PASSWORD || APP_PASSWORD.length < 15) {
   console.error('APP_PASSWORD must be set and at least 15 characters long.');
   process.exit(1);
@@ -53,6 +53,16 @@ if (RENDER_EXTERNAL_URL) {
 
 http.createServer((req, res) => {
   if (req.url === '/healthz') return res.end('ok');
+  // The job tracker app (app/) has its own sign-in page and checks it itself.
+  if (/^\/app($|[/?])/.test(req.url)) {
+    const app = http.request({ host: '127.0.0.1', port: APP_PORT, method: req.method, path: req.url, headers: req.headers }, (r) => {
+      res.writeHead(r.statusCode, r.headers);
+      r.pipe(res);
+    });
+    app.on('error', () => { if (!res.headersSent) res.writeHead(502); res.end('The app is still starting. Reload in a moment.'); });
+    res.on('close', () => app.destroy());
+    return req.pipe(app);
+  }
   if (!authorised(req)) {
     const delay = req.headers.authorization ? 1500 : 0; // slows password guessing
     return setTimeout(() => {

@@ -18,10 +18,11 @@ Saves are pushed to the private repo within seconds; it is pulled every minute.
 | `render.yaml` | Render Blueprint: service `career-ops`, Docker, free plan, Frankfurt, deploys on each commit |
 | `deploy/Dockerfile`, `deploy/start.sh` | Build the server; fetch the private repo, link the files, start everything |
 | `deploy/gate.mjs` | Password gate (any username, `APP_PASSWORD` of at least 15 characters) and a red warning bar if saving fails. Pings its own public address every 12.5 minutes from 8:30 to midnight (German time) so the free server does not sleep; a workflow in the private repo wakes it in the morning |
+| `app/` | The job tracker app, at `/app` on the website, with its own sign-in (the `APP_PASSWORD`; a device stays signed in for 180 days). Reads the same files as career-ops. Logs when it is opened and closed to `data/app-usage.csv`. Tests: `node --test app/tests/*.test.mjs` |
 | `deploy/sync.sh` | Commits and pushes web changes to the private repo every 5 seconds; pulls every 60 seconds |
 | `personal/link.sh` | Links personal files into the private repo |
 | `personal/session-start.sh`, `.claude/settings.json` | Set up Claude Code cloud sessions |
-| `personal/test-core.sh` | Runs career-ops' tests on a copy without the files in this table and `web-ui/` |
+| `personal/test-core.sh` | Runs career-ops' tests on a copy without the files in this table `app/` and `web-ui/` |
 | `.githooks/pre-commit` | Blocks personal files from this public repo |
 
 Settings saved on the web UI's config page stay on the server only and are lost on restart.
