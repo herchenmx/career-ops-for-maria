@@ -88,6 +88,22 @@ function card(row) {
     el('span', { className: 'meta' }, meta.join(' · '))));
 }
 
+// The saved file starts with the title and link, which the sheet already shows.
+async function showDescription(row, box) {
+  box.dataset.id = row['#'];
+  box.hidden = !String(row.JD).includes('jds/');
+  if (box.hidden) return;
+  box.textContent = 'Loading…';
+  let text;
+  try {
+    text = (await api(`/app/api/jobs/${encodeURIComponent(row['#'])}/jd`)).text;
+    text = text.split(/^## Job description[ \t]*$/im).at(-1).trim();
+  } catch {
+    text = 'The job description could not be opened.';
+  }
+  if (box.dataset.id === row['#']) box.textContent = text; // another job may be open by now
+}
+
 function showJob(row) {
   const dialog = $('#job');
   dialog.querySelector('h2').textContent = row.Company;
@@ -95,7 +111,6 @@ function showJob(row) {
   dialog.querySelector('.job-status').replaceChildren(statusSelect(row));
 
   const actions = [];
-  if (String(row.JD).includes('jds/')) actions.push(button('Job description', () => showDocument(row, 'jd', 'Job description')));
   if (hasReport(row)) actions.push(button('Evaluation', () => showDocument(row, 'report', 'Evaluation')));
   const posting = String(row.URL || '').match(/https?:\/\/[^\s)|]+/)?.[0];
   if (posting) actions.push(el('a', { className: 'cell', href: posting, target: '_blank', rel: 'noopener noreferrer' }, 'Open posting'));
@@ -106,7 +121,9 @@ function showJob(row) {
   dialog.querySelector('dl').replaceChildren(...data.columns
     .filter((column) => !shownAbove.includes(column) && has(row, column))
     .flatMap((column) => [el('dt', {}, column), el('dd', {}, ...richText(row[column]))]));
+  showDescription(row, dialog.querySelector('.job-description'));
   dialog.showModal();
+  dialog.scrollTop = 0;
 }
 
 function cell(row, column) {

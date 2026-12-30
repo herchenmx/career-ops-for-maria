@@ -43,6 +43,7 @@ select.pill option { color: var(--ink); background: var(--card); }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; }
 dt { color: var(--muted); }
 dd { margin: 0; overflow-wrap: anywhere; }
+.job-description { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
 /* Phone: a short list; tapping a job opens its details from the bottom. */
 @media (max-width: 700px) {
   body { padding: 12px; }
