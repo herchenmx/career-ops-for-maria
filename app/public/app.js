@@ -293,7 +293,7 @@ function fillJob(row) {
   dialog.querySelector('.actions').replaceChildren(...actions);
 
   // Every other filled column, so ones added later show up without changes here.
-  const shownAbove = ['#', 'Date', 'Company', 'Role', 'Status', 'JD', 'URL', 'Report', 'CV', 'Cover letter'];
+  const shownAbove = ['#', ...HIDDEN, 'Company', 'Role', 'Status', 'JD', 'URL', 'Report', 'CV', 'Cover letter'];
   dialog.querySelector('dl').replaceChildren(...data.columns
     .filter((column) => !shownAbove.includes(column) && has(row, column))
     .flatMap((column) => [el('dt', {}, column), el('dd', {}, ...richText(row[column]))]));
@@ -308,8 +308,10 @@ function showJob(row) {
   dialog.scrollTop = 0;
 }
 
+// Kept in the file for career-ops, not shown: the CV column already says whether there is a PDF.
+const HIDDEN = ['Date', 'PDF'];
 const shownColumns = () => [...new Set([...data.columns, ...Object.values(DOCS).map((d) => d.column)])]
-  .filter((column) => column !== 'Date');
+  .filter((column) => !HIDDEN.includes(column));
 
 function cell(row, column) {
   const value = row[column] || '';
