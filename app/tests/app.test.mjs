@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createApp } from '../server.mjs';
 import { issueToken, signedIn } from '../lib/auth.mjs';
+import { fetchJob, jobUrl } from '../lib/fetch-job.mjs';
 
 const password = 'a-long-test-password';
 const root = mkdtempSync(path.join(os.tmpdir(), 'app-test-'));
@@ -79,4 +80,47 @@ test('a status change is saved by career-ops and logged with its time', async ()
   assert.equal(data.rows[1].Status, 'Applied');
   assert.match(readFileSync(path.join(root, 'data', 'app-status-log.csv'), 'utf8'), /^\S+T\S+Z,1,Applied,Interview\n$/);
   assert.match(readFileSync(path.join(root, 'data', 'status-log.tsv'), 'utf8'), /^1\t\S+\tApplied\tInterview\tweb/m);
+});
+
+test('links are recognised and LinkedIn job links are put in one form', () => {
+  assert.equal(jobUrl('Look: https://de.linkedin.com/jobs/view/product-manager-at-x-4506175133?trk=a'), 'https://www.linkedin.com/jobs/view/4506175133');
+  assert.equal(jobUrl('https://www.linkedin.com/jobs/search/?currentJobId=4506175133'), 'https://www.linkedin.com/jobs/view/4506175133');
+  assert.equal(jobUrl('no link here'), null);
+});
+
+test('a LinkedIn job that takes long is waited for', async () => {
+  const answers = [[202, { snapshot_id: 's1' }], [200, { status: 'running' }], [200, { status: 'ready' }],
+    [200, [{ job_title: 'PM', company_name: 'Acme', job_description_formatted: 'One<br><ul><li>Two</li></ul>' }]]];
+  const job = await fetchJob('https://www.linkedin.com/jobs/view/1234567', {
+    env: { BRIGHTDATA_API_KEY: 'k' }, wait: async () => {},
+    fetch: async () => { const [status, value] = answers.shift(); return new Response(JSON.stringify(value), { status }); },
+  });
+  assert.equal(job.company, 'Acme');
+  assert.match(job.text, /One\n+- Two/);
+});
+
+test('Claude is asked only when the page gives no company or role', async () => {
+  let asked = 0;
+  const fetch = async () => { asked++; return new Response(JSON.stringify({ content: [{ type: 'text', text: '{"company":"Acme","role":"PM"}' }] })); };
+  const env = { ANTHROPIC_API_KEY: 'k' };
+  const known = await fetchJob('https://jobs.example/1', { env, fetch, readPage: async () => ({ title: 'Dev', text: '# Dev\n**Company:** Beta' }) });
+  assert.deepEqual([known.company, known.role, asked], ['Beta', 'Dev', 0]);
+  const plain = await fetchJob('https://jobs.example/2', { env, fetch, readPage: async () => ({ title: '', text: 'Some page text' }) });
+  assert.deepEqual([plain.company, plain.role, asked], ['Acme', 'PM', 1]);
+});
+
+test('a job is added once, with its description linked', async () => {
+  const post = (job) => fetch(`${base}/app/api/jobs`, { method: 'POST', headers: { cookie }, body: JSON.stringify(job) });
+  const job = { url: 'https://jobs.example/abc', company: 'New | Co', role: 'Head of Product', status: 'Applied', text: 'Build things.' };
+  assert.equal((await post({ ...job, status: 'Nope' })).status, 400);
+  assert.equal((await post({ ...job, role: ' ' })).status, 400);
+  const res = await post(job);
+  assert.equal(res.status, 201);
+  const { id } = await res.json();
+  const row = (await (await get('/app/api/jobs')).json()).rows.find((r) => r['#'] === id);
+  assert.deepEqual([row.Company, row.Status, row.Score], ['New Co', 'Applied', 'N/A']);
+  assert.match(row.URL, /https:\/\/jobs\.example\/abc/);
+  assert.match(row.JD, /^local:jds\/\d{4}-\d\d-\d\d_new-co_head-of-product_[0-9a-f]{16}\.md$/);
+  assert.match((await (await get(`/app/api/jobs/${id}/jd`)).json()).text, /Build things\./);
+  assert.equal((await post(job)).status, 409);
 });

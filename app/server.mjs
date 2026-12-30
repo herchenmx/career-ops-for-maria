@@ -8,6 +8,8 @@ import { promisify } from 'node:util';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { COOKIE, MAX_AGE, issueToken, passwordMatches, signedIn } from './lib/auth.mjs';
+import { Duplicate, addJob } from './lib/add-job.mjs';
+import { fetchJob, jobUrl } from './lib/fetch-job.mjs';
 import { readRowDocument, readTracker, statusLabels } from './lib/tracker.mjs';
 import { getCareerOpsRoot } from '../path-resolver.mjs';
 
@@ -33,7 +35,7 @@ const body = (req, limit = 10_000) => new Promise((resolve, reject) => {
   req.on('error', reject);
 });
 
-export function createApp({ root, password, syncStatusFile }) {
+export function createApp({ root, password, syncStatusFile, fetchPosting = fetchJob }) {
   const send = (res, status, type, content, extra = {}) => {
     res.writeHead(status, {
       'Content-Type': type.startsWith('image/') ? type : `${type}; charset=utf-8`,
@@ -86,6 +88,33 @@ export function createApp({ root, password, syncStatusFile }) {
     if (req.method === 'GET' && doc) {
       const text = readRowDocument(root, doc[1], doc[2]);
       return text === null ? json(res, { error: 'Not found' }, 404) : json(res, { text });
+    }
+    if (req.method === 'POST' && pathname === '/app/api/fetch') {
+      const url = jobUrl(await body(req, 4000));
+      if (!url) return json(res, { error: 'That does not contain a web link.' }, 400);
+      try {
+        return json(res, await fetchPosting(url));
+      } catch (e) {
+        console.error(`app: fetch failed: ${e.message}`);
+        return json(res, { url, company: '', role: '', text: '', problem: e.message === 'fetch failed' || e.name === 'TimeoutError' ? 'The posting could not be fetched.' : e.message });
+      }
+    }
+    if (req.method === 'POST' && pathname === '/app/api/jobs') {
+      let job;
+      try { job = JSON.parse(await body(req, 200_000)); } catch { return json(res, { error: 'Unreadable request' }, 400); }
+      const url = jobUrl(job?.url);
+      if (!url || !String(job.company || '').trim() || !String(job.role || '').trim()) {
+        return json(res, { error: 'Link, company and role are needed.' }, 400);
+      }
+      if (!statusLabels(STATES_FILE).includes(job.status)) return json(res, { error: 'Choose a status.' }, 400);
+      try {
+        const id = await addJob(root, { url, company: job.company, role: job.role, status: job.status, text: String(job.text || '') });
+        appendFileSync(path.join(root, 'data', 'app-status-log.csv'), `${new Date().toISOString()},${id},,${job.status}\n`);
+        return json(res, { id }, 201);
+      } catch (e) {
+        if (e instanceof Duplicate) return json(res, { error: e.message }, 409);
+        throw e;
+      }
     }
     // Changes go through career-ops' own set-status.mjs, which keeps
     // data/status-log.tsv by date. The app's log adds the time of day.

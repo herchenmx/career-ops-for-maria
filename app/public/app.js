@@ -72,14 +72,9 @@ const button = (label, onclick) => el('button', { type: 'button', className: 'ce
 const has = (row, column) => !blank(row[column]) && !['N/A', '❌'].includes(row[column]);
 const hasReport = (row) => String(row.Report).includes('reports/');
 const tone = (status) => status.toLowerCase().replace(/[^a-z]/g, '');
-const shortDate = (value) => {
-  const date = new Date(`${value}T00:00:00`);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-};
-
 // Phone: the list shows what tells jobs apart. Everything else is one tap away.
 function card(row) {
-  const meta = [shortDate(row.Date), has(row, 'Score') ? row.Score : '', has(row, 'Notes') ? row.Notes : ''].filter(Boolean);
+  const meta = [has(row, 'Score') ? row.Score : '', has(row, 'Notes') ? row.Notes : ''].filter(Boolean);
   return el('li', {}, el('button', { type: 'button', onclick: () => showJob(row) },
     el('span', { className: 'top' },
       el('strong', {}, row.Company),
@@ -119,7 +114,7 @@ function showJob(row) {
   dialog.querySelector('.actions').replaceChildren(...actions);
 
   // Every other filled column, so ones added later show up without changes here.
-  const shownAbove = ['#', 'Company', 'Role', 'Status', 'JD', 'URL', 'Report'];
+  const shownAbove = ['#', 'Date', 'Company', 'Role', 'Status', 'JD', 'URL', 'Report'];
   dialog.querySelector('dl').replaceChildren(...data.columns
     .filter((column) => !shownAbove.includes(column) && has(row, column))
     .flatMap((column) => [el('dt', {}, column), el('dd', {}, ...richText(row[column]))]));
@@ -128,6 +123,8 @@ function showJob(row) {
   dialog.focus(); // otherwise the status dropdown is highlighted on opening
   dialog.scrollTop = 0;
 }
+
+const shownColumns = () => data.columns.filter((column) => column !== 'Date');
 
 function cell(row, column) {
   const value = row[column] || '';
@@ -151,7 +148,7 @@ function render() {
   const shown = data.rows.filter((row) =>
     (!status || row.Status === status) &&
     (!query || `${row.Company}\n${row.Role}`.toLowerCase().includes(query)));
-  $('tbody').replaceChildren(...shown.map((row) => el('tr', {}, ...data.columns.map((column) =>
+  $('tbody').replaceChildren(...shown.map((row) => el('tr', {}, ...shownColumns().map((column) =>
     el('td', {}, ...cell(row, column))))));
   $('#cards').replaceChildren(...shown.map((row, i) => ({ row, i }))
     .sort((a, b) => String(b.row.Date).localeCompare(String(a.row.Date)) || b.i - a.i)
@@ -163,7 +160,7 @@ function render() {
 
 async function load() {
   data = await api('/app/api/jobs');
-  $('thead tr').replaceChildren(...data.columns.map((c) => el('th', {}, c)));
+  $('thead tr').replaceChildren(...shownColumns().map((c) => el('th', {}, c)));
   const select = $('#status');
   const chosen = select.value;
   const statuses = [...new Set([...data.statuses, ...data.rows.map((r) => r.Status).filter(Boolean)])];
@@ -179,7 +176,8 @@ function closable(dialog) {
   dialog.addEventListener('click', (e) => {
     const box = dialog.getBoundingClientRect();
     const outside = e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom;
-    if (e.target === dialog && outside) dialog.close();
+    // A tap outside does not throw away a job being added.
+    if (e.target === dialog && outside && !(dialog.id === 'add' && !jobForm.hidden)) dialog.close();
   });
   let start = null;
   let distance = 0;
@@ -187,7 +185,7 @@ function closable(dialog) {
   dialog.addEventListener('touchstart', (e) => {
     reset();
     // Only from the top of the sheet, so scrolling a long description still works.
-    if (dialog.scrollTop <= 0 && matchMedia('(max-width: 700px)').matches) start = e.touches[0].clientY;
+    if (dialog.scrollTop <= 0 && !(dialog.id === 'add' && !jobForm.hidden) && matchMedia('(max-width: 700px)').matches) start = e.touches[0].clientY;
   }, { passive: true });
   dialog.addEventListener('touchmove', (e) => {
     if (start === null) return;
@@ -204,6 +202,77 @@ function closable(dialog) {
 }
 document.querySelectorAll('dialog').forEach(closable);
 
+// Adding a job: paste a link, check what was fetched, choose a status, save.
+const linkForm = $('#add-link');
+const jobForm = $('#add-job');
+let pendingUrl = '';
+
+function openAdd(link = '') {
+  linkForm.reset();
+  jobForm.reset();
+  linkForm.hidden = false;
+  jobForm.hidden = true;
+  linkForm.link.value = link;
+  $('#add').showModal();
+  if (link) linkForm.requestSubmit();
+}
+
+const problem = (node, message) => { node.textContent = message || ''; node.hidden = !message; };
+
+async function send(path, content) {
+  const res = await fetch(path, { method: 'POST', body: content });
+  if (res.status === 401) { location.href = '/app/login.html'; throw new Error('Signed out'); }
+  const answer = await res.json();
+  if (!res.ok) throw new Error(answer.error || 'Something went wrong.');
+  return answer;
+}
+
+async function busy(form, label, work) {
+  const submit = form.querySelector('.primary');
+  const idle = submit.textContent;
+  submit.disabled = true;
+  submit.textContent = label;
+  try { await work(); } finally { submit.disabled = false; submit.textContent = idle; }
+}
+
+linkForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  busy(linkForm, 'Fetching… can take a minute', async () => {
+    let job;
+    try {
+      job = await send('/app/api/fetch', linkForm.link.value);
+    } catch (error) {
+      return alert(error.message);
+    }
+    pendingUrl = job.url;
+    jobForm.company.value = job.company;
+    jobForm.role.value = job.role;
+    jobForm.text.value = job.text;
+    jobForm.status.replaceChildren(...data.statuses.map((s) => el('option', { value: s }, s)));
+    jobForm.status.value = 'Applied';
+    problem(jobForm.querySelector('.problem'), job.problem ? `${job.problem} Fill in the details below.`
+      : !job.text || !job.company || !job.role ? 'Not everything could be read. Fill in what is missing.' : '');
+    problem(jobForm.querySelector('.save-problem'), '');
+    linkForm.hidden = true;
+    jobForm.hidden = false;
+  });
+});
+
+jobForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  busy(jobForm, 'Saving…', async () => {
+    const { company, role, status, text } = Object.fromEntries(new FormData(jobForm));
+    try {
+      await send('/app/api/jobs', JSON.stringify({ url: pendingUrl, company, role, status, text }));
+    } catch (error) {
+      return problem(jobForm.querySelector('.save-problem'), error.message);
+    }
+    $('#add').close();
+    await load();
+  });
+});
+$('#add-open').addEventListener('click', () => openAdd());
+
 const logUsage = (event) => navigator.sendBeacon('/app/api/usage', event);
 
 $('#search').addEventListener('input', render);
@@ -213,5 +282,12 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) load().catch(() => {});
 });
 logUsage('open');
-load().catch(() => { $('#empty').hidden = false; $('#empty').textContent = 'Could not load your jobs. Reload to try again.'; });
+// A link shared to the installed app arrives in the address.
+const shared = new URLSearchParams(location.search);
+const sharedText = ['url', 'text', 'title'].map((k) => shared.get(k) || '').join(' ').match(/https?:\/\/\S+/)?.[0];
+load().then(() => {
+  if (!sharedText) return;
+  history.replaceState(null, '', '/app/');
+  openAdd(sharedText);
+}).catch(() => { $('#empty').hidden = false; $('#empty').textContent = 'Could not load your jobs. Reload to try again.'; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/app/sw.js');

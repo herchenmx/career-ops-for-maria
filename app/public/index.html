@@ -13,6 +13,7 @@
   <header>
     <h1>Jobs</h1>
     <span id="count"></span>
+    <button type="button" id="add-open">+ Add job</button>
   </header>
   <p id="warning" role="alert" hidden></p>
   <div class="filters">
@@ -40,6 +41,25 @@
       <dl></dl>
       <div class="job-description"></div>
     </div>
+  </dialog>
+  <dialog id="add" tabindex="-1">
+    <div class="doc-head">
+      <h2>Add job</h2>
+      <form method="dialog"><button aria-label="Close">✕</button></form>
+    </div>
+    <form id="add-link" class="fields">
+      <label>Job link<input name="link" inputmode="url" autocomplete="off" placeholder="Paste the link" required></label>
+      <button class="primary">Fetch job</button>
+    </form>
+    <form id="add-job" class="fields" hidden>
+      <p class="problem" hidden></p>
+      <label>Company<input name="company" required></label>
+      <label>Role<input name="role" required></label>
+      <label>Status<select name="status"></select></label>
+      <label>Job description<textarea name="text" rows="8" placeholder="Paste the description here if it is empty"></textarea></label>
+      <p class="problem save-problem" role="alert" hidden></p>
+      <button class="primary">Save</button>
+    </form>
   </dialog>
   <dialog id="doc">
     <div class="doc-head">
