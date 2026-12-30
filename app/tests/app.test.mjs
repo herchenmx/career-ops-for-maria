@@ -10,6 +10,7 @@ import { documentHtml, makePdf, readDocument, readWarnings, saveDraft, writeDraf
 import { evaluateJob } from '../lib/evaluate.mjs';
 import { readUserFile, saveUserFile } from '../lib/files.mjs';
 import { reportHtml } from '../lib/report-html.mjs';
+import { usageStats } from '../lib/usage.mjs';
 import { readRowDocument, readTracker } from '../lib/tracker.mjs';
 import { createApp } from '../server.mjs';
 import { issueToken, signedIn } from '../lib/auth.mjs';
@@ -286,4 +287,19 @@ test('a report is formatted and any HTML in it stays text', () => {
 test('the files need a sign-in', async () => {
   for (const key of ['cv', 'profile', 'notes']) assert.equal((await get(`/app/api/files/${key}`, {})).status, 401);
   assert.equal((await get('/app/api/files/../secret.md')).status, 404);
+});
+
+test('usage is the time from each window opening to closing', () => {
+  const data = makeRoot();
+  writeFileSync(path.join(data, 'data', 'app-usage.csv'), [
+    '2026-12-01T07:50:00.000Z,open,a', // 08:50 in Germany
+    '2026-12-01T07:55:00.000Z,open,b',
+    '2026-12-01T08:10:00.000Z,close,a',
+    '2026-12-02T23:30:00.000Z,open',
+    'rubbish', '',
+  ].join('\n'));
+  const { days, hours, sessions } = usageStats(data);
+  assert.equal(days, 2);
+  assert.deepEqual(sessions.map((s) => [s.day, s.from, s.seconds]), [['2026-12-03', '00:30', null], ['2026-12-01', '08:55', null], ['2026-12-01', '08:50', 1200]]);
+  assert.deepEqual(hours.map((h) => h.hour), [0, 8, 9]);
 });

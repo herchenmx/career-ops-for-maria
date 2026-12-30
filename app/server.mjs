@@ -12,6 +12,7 @@ import { Duplicate, addJob } from './lib/add-job.mjs';
 import { cvDocument } from './lib/cv-markdown.mjs';
 import { FILES, FileProblem, readUserFile, saveUserFile } from './lib/files.mjs';
 import { reportHtml } from './lib/report-html.mjs';
+import { usageStats } from './lib/usage.mjs';
 import { KINDS, ON_SCREEN_CSS, documentHtml, makePdf, pdfPath, readDocument, saveDraft, startWriting, writeDraft, writing } from './lib/documents.mjs';
 import { EvaluationError, blocker, evaluateJob, evaluations, startEvaluation } from './lib/evaluate.mjs';
 import { fetchJob, jobUrl } from './lib/fetch-job.mjs';
@@ -228,12 +229,14 @@ export function createApp({ root, password, syncStatusFile, fetchPosting = fetch
         }
       }
     }
+    if (req.method === 'GET' && pathname === '/app/api/usage') return json(res, usageStats(root));
     // When the app is opened and closed, to tune the hours the server is kept awake.
     if (req.method === 'POST' && pathname === '/app/api/usage') {
-      const event = await body(req, 20);
-      if (event !== 'open' && event !== 'close') return json(res, { error: 'Unknown event' }, 400);
+      // The id tells apart the laptop, the phone and separate windows.
+      const [event, id, ...rest] = (await body(req, 20)).split(' ');
+      if ((event !== 'open' && event !== 'close') || (id !== undefined && !/^[a-z0-9]{1,12}$/.test(id)) || rest.length) return json(res, { error: 'Unknown event' }, 400);
       mkdirSync(path.join(root, 'data'), { recursive: true });
-      appendFileSync(path.join(root, 'data', 'app-usage.csv'), `${new Date().toISOString()},${event}\n`);
+      appendFileSync(path.join(root, 'data', 'app-usage.csv'), `${new Date().toISOString()},${event}${id ? `,${id}` : ''}\n`);
       return send(res, 204, 'text/plain', '');
     }
     return json(res, { error: 'Not found' }, 404);

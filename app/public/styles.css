@@ -88,6 +88,8 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .formatted pre { overflow-x: auto; }
 .formatted hr { border: 0; border-top: 1px solid var(--line); }
 
+footer { padding: 16px; text-align: center; }
+
 /* Phone: a short list; tapping a job opens its details from the bottom. */
 @media (max-width: 700px) {
   body { padding: 12px; }
