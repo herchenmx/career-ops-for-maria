@@ -139,6 +139,17 @@ test('laptop: add a job, change it, and open every screen', async () => {
 
 test('phone: the list opens a job sheet', async () => {
   const { context, page, errors } = await signIn(devices['Pixel 7']);
+  // The status changes from the list; notes are not shown there.
+  const card = page.locator('#cards li').first();
+  await card.locator('select').selectOption('Applied');
+  await card.locator('select.applied').waitFor();
+  assert.equal(await page.locator('dialog[open]').count(), 0);
+  assert.equal(await page.locator('#cards .meta').count(), 0);
+  // Sheets have no close button; a tap outside closes them, asking if something would be lost.
+  await page.click('#add-open');
+  assert.equal(await page.getByRole('button', { name: 'Close' }).count(), 0);
+  await page.mouse.click(5, 5);
+  await page.locator('#add').waitFor({ state: 'hidden' });
   await page.locator('#cards button').first().click();
   await page.locator('#job .job-role', { hasText: 'Product Manager' }).waitFor();
   await page.locator('#job .job-description', { hasText: 'Build made-up things.' }).waitFor();

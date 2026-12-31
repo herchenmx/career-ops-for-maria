@@ -4,21 +4,20 @@ import { $, button, el } from './dom.js';
 import { openEditor } from './editor.js';
 import { showJob } from './job.js';
 import { editNotes } from './notes.js';
-import { blank, evaluating, has, hasDescription, hasReport, isWriting, postingLink, postingOf, richText, shownColumns, statusName, statusOption, statusSelect, tone } from './rows.js';
+import { blank, evaluating, hasDescription, hasReport, isWriting, postingLink, postingOf, richText, shownColumns, statusOption, statusSelect } from './rows.js';
 import { data, onChange } from './store.js';
 import { offerEvaluation, showDocument } from './viewer.js';
 
-// Phone: the list shows what tells jobs apart. Everything else is one tap away.
+// Phone: the list shows what tells jobs apart. The status can be changed here;
+// everything else is one tap away.
 function card(row) {
-  const meta = has(row, 'Notes') ? row.Notes : '';
-  return el('li', {}, el('button', { type: 'button', onclick: () => showJob(row) },
-    el('span', { className: 'top' },
-      el('strong', {}, row.Company),
-      el('span', { className: 'marks' },
-        el('span', { className: 'score', title: 'Score' }, row.Score || '—'),
-        el('span', { className: `pill ${tone(row.Status)}` }, statusName(row.Status)))),
-    el('span', { className: 'role' }, row.Role),
-    el('span', { className: 'meta' }, meta)));
+  return el('li', {},
+    el('button', { type: 'button', onclick: () => showJob(row) },
+      el('span', { className: 'top' },
+        el('strong', {}, row.Company),
+        el('span', { className: 'score', title: 'Score' }, row.Score || '—')),
+      el('span', { className: 'role' }, row.Role)),
+    statusSelect(row));
 }
 
 function cell(row, column) {

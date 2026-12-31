@@ -64,7 +64,7 @@ async function loadScan({ keywords = false } = {}) {
   $('#scan-result').textContent = found.running ? 'Scanning… this can take a few minutes.' : `${last}${found.result}`;
   $('#scan-now').disabled = found.running;
   showCompanies();
-  if (keywords) for (const list of ['positive', 'negative']) $('#keyword-form')[list].value = found.keywords[list].join('\n');
+  if (keywords) for (const list of ['positive', 'negative']) $('#keyword-form')[list].value = $('#keyword-form')[list].defaultValue = found.keywords[list].join('\n');
   if (finished) load().catch(() => {});
   if (found.running && dialog.open) poll = setTimeout(() => loadScan().catch(() => {}), 5000);
 }
@@ -98,6 +98,7 @@ $('#keyword-form').addEventListener('submit', (e) => {
   const words = (list) => form[list].value.split('\n').filter((w) => w.trim());
   busy(form, 'Saving…', () => scanAction(async () => {
     await post('/app/api/scan/keywords', JSON.stringify({ positive: words('positive'), negative: words('negative') }));
+    for (const list of ['positive', 'negative']) form[list].defaultValue = form[list].value;
     say('Keywords saved.');
   }));
 });

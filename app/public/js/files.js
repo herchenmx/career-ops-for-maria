@@ -6,7 +6,7 @@ const form = $('#file-form');
 const note = () => $('#files .problem');
 let openFile = null; // { key, saved, version }
 const fileChanged = () => Boolean(openFile) && form.text.value !== openFile.saved;
-const mayDiscard = () => !fileChanged() || confirm('Discard your unsaved changes?');
+export const mayDiscard = () => !fileChanged() || confirm('Discard your unsaved changes?');
 const showCv = () => { $('#file-preview').src = `/app/api/files/cv/preview?${Date.now()}`; };
 
 async function loadFile(key) {
@@ -51,4 +51,3 @@ form.addEventListener('submit', (e) => {
   });
 });
 $('#files-close').addEventListener('click', () => { if (mayDiscard()) $('#files').close(); });
-$('#files').addEventListener('cancel', (e) => { if (!mayDiscard()) e.preventDefault(); });

@@ -76,8 +76,7 @@ select.pill option { color: var(--ink); background: var(--card); }
 .actions .problem { flex-basis: 100%; }
 /* A form's main button is only as wide as its words. */
 .fields > .primary, .scan-body form .primary { justify-self: end; }
-.marks { display: flex; flex: none; align-items: center; gap: var(--space-s); }
-.score { color: var(--muted); font-size: var(--text-s); font-weight: 600; }
+.score { flex: none; color: var(--muted); font-size: var(--text-s); font-weight: 600; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-s) var(--space-l); margin: 0; }
 dt { color: var(--muted); }
 dd { margin: 0; overflow-wrap: anywhere; }
@@ -85,7 +84,6 @@ dd { margin: 0; overflow-wrap: anywhere; }
 #editor, #files, #scan { width: min(1200px, 96vw); max-height: 94vh; }
 #editor:focus, #files:focus, #scan:focus { outline: none; }
 #editor .doc-head, #files .doc-head { z-index: 1; }
-#editor .doc-head form { display: block; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); padding: var(--space-m) var(--space-l); }
 .toolbar a { text-decoration: none; border: 1px solid var(--line); border-radius: var(--radius); padding: 9px var(--space-m); }
 .working, #editor .problem, #files .problem, #scan .problem { margin: 0 var(--space-l) var(--space-m); white-space: pre-wrap; }
@@ -130,17 +128,19 @@ footer { padding: var(--space-l); text-align: center; }
   #cards { display: block; list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-card); overflow: hidden; }
   #cards:empty { display: none; }
   #cards li + li { border-top: 1px solid var(--line); }
+  #cards li { position: relative; }
+  #cards select { position: absolute; top: var(--space-sm); right: var(--space-m); }
   #cards button { display: grid; gap: 2px; width: 100%; padding: var(--space-m) 14px; text-align: left; border: 0; border-radius: 0; background: none; }
-  .top { display: flex; justify-content: space-between; align-items: center; gap: var(--space-sm); }
+  /* The right-hand room is for the status dropdown, which lies over the card. */
+  .top { display: flex; justify-content: space-between; align-items: center; gap: var(--space-sm); min-height: 28px; padding-right: 126px; }
   .top strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .role, .meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .meta { font-size: var(--text-s); color: var(--muted); }
+  .role { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .job-body { padding-bottom: 32px; }
   dialog { overscroll-behavior: contain; }
-  .doc-head form { display: none; }
+  /* Sheets close by swiping down or tapping outside, so they need no close button. */
+  .doc-head form, #files-close, #scan-close { display: none; }
   .doc-head::before { content: ""; position: absolute; top: 6px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: var(--radius-handle); background: var(--line); }
   .doc-head { padding-top: 18px; }
-  #add .doc-head form, #notes .doc-head form { display: block; }
   .fields { padding-bottom: 32px; }
   .draft { grid-template-columns: minmax(0, 1fr); gap: var(--space-m); }
   .cv-text { height: 40vh; }
