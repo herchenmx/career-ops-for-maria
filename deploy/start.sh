@@ -4,14 +4,27 @@ set -uo pipefail
 CODE="$(cd "$(dirname "$0")/.." && pwd)"
 : "${APP_PASSWORD:?set APP_PASSWORD}"
 
-# A test copy (APP_TEST_MODE=1): only the job tracker app, on made-up data. It never
-# downloads, links or saves the private repo, even if a token is set.
+# A test copy (APP_TEST_MODE=1): only the job tracker app, and nothing is ever saved back.
+# Without TRACKER_TOKEN it shows made-up data. With one, it shows a copy of the private
+# repo taken at start, which has no address to push to; no sync runs.
 if [ "${APP_TEST_MODE:-}" = 1 ]; then
-  unset TRACKER_TOKEN
   TEST_DATA="$HOME/test-data"
-  node "$CODE/deploy/test-data.mjs" "$TEST_DATA" || exit 1
   export SYNC_STATUS_FILE="${SYNC_STATUS_FILE:-/tmp/sync-status}"
-  echo "Test copy: made-up data, reset when the server restarts." > "$SYNC_STATUS_FILE"
+  if [ -n "${TRACKER_TOKEN:-}" ]; then
+    rm -rf "$TEST_DATA"
+    TRACKER_URL="${TRACKER_URL:-https://github.com/${TRACKER_REPO:-herchenmx/career-ops-tracker}.git}"
+    GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=credential.helper \
+      GIT_CONFIG_VALUE_0='!f() { echo username=x-access-token; echo "password=$TRACKER_TOKEN"; }; f' \
+      git clone -q --depth 1 "$TRACKER_URL" "$TEST_DATA" \
+      || { echo "Could not download the private data repo. Check TRACKER_TOKEN." >&2; exit 1; }
+    git -C "$TEST_DATA" remote remove origin || exit 1
+    rm -f "$TEST_DATA/data/app-push.json"   # never notify the real devices
+    echo "Test copy of your data from $(date -u '+%d %b %H:%M') UTC. Changes here are NOT saved." > "$SYNC_STATUS_FILE"
+  else
+    node "$CODE/deploy/test-data.mjs" "$TEST_DATA" || exit 1
+    echo "Test copy: made-up data, reset when the server restarts." > "$SYNC_STATUS_FILE"
+  fi
+  unset TRACKER_TOKEN
   CAREER_OPS_ROOT="$TEST_DATA" node "$CODE/app/server.mjs" & APP=$!
   node "$CODE/deploy/gate.mjs" & GATE=$!
   trap 'kill $APP $GATE 2>/dev/null; exit 0' TERM INT

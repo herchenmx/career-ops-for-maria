@@ -105,5 +105,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const server = createApp({ root: getCareerOpsRoot(), password: APP_PASSWORD, syncStatusFile: SYNC_STATUS_FILE });
   server.listen(Number(APP_PORT), '127.0.0.1', () => console.log(`app listening on ${APP_PORT}`));
   // Automatic scans run only while the server is awake; a missed one runs on the next tick.
-  setInterval(() => everyMinute(server.scanner), 60_000);
+  // A test copy does nothing by itself: no scans, no reminders.
+  if (process.env.APP_TEST_MODE !== '1') setInterval(() => everyMinute(server.scanner), 60_000);
 }
