@@ -83,11 +83,14 @@ test('a row opens its own description and nothing outside the folder', async () 
   assert.equal((await get('/app/api/jobs/1/report')).status, 404);
 });
 
-test('opening and closing are logged', async () => {
-  const post = (event) => fetch(`${base}/app/api/usage`, { method: 'POST', body: event, headers: { cookie } });
-  assert.equal((await post('open')).status, 204);
-  assert.equal((await post('other')).status, 400);
-  assert.match(readFileSync(path.join(root, 'data', 'app-usage.csv'), 'utf8'), /^\S+Z,open\n$/);
+test('a batch of opens and closes is logged once', async () => {
+  const post = (lines) => fetch(`${base}/app/api/usage`, { method: 'POST', body: lines, headers: { cookie } });
+  const batch = '2026-12-01T08:00:00.000Z,open,a\n2026-12-01T08:05:00.000Z,close,a';
+  assert.equal((await post(batch)).status, 200);
+  assert.equal((await post(batch)).status, 200); // sent again
+  assert.equal((await post('open a')).status, 400);
+  assert.equal((await post(`${batch}\nrubbish`)).status, 400);
+  assert.equal(readFileSync(path.join(root, 'data', 'app-usage.csv'), 'utf8'), `${batch}\n`);
 });
 
 test('a status change is saved by career-ops and logged with its time', async () => {

@@ -55,7 +55,7 @@ async function signIn(options) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  page.setDefaultTimeout(10_000);
+  page.setDefaultTimeout(30_000); // Render's free build machine is slow
   await page.goto(`${base}/app/`);
   await page.fill('#password', password);
   await page.click('button');
@@ -63,7 +63,7 @@ async function signIn(options) {
   return { context, page, errors };
 }
 const tracker = () => readFileSync(path.join(root, 'data', 'applications.md'), 'utf8');
-const until = async (check) => { for (let i = 0; i < 100 && !check(); i++) await new Promise((r) => setTimeout(r, 100)); assert.ok(check()); };
+const until = async (check) => { for (let i = 0; i < 300 && !check(); i++) await new Promise((r) => setTimeout(r, 100)); assert.ok(check()); };
 
 test('the gate keeps the app and the rest behind a password', async () => {
   assert.equal((await fetch(`${base}/healthz`)).status, 200);
@@ -142,6 +142,25 @@ test('phone: the list opens a job sheet', async () => {
   await page.locator('#cards button').first().click();
   await page.locator('#job .job-role', { hasText: 'Product Manager' }).waitFor();
   await page.locator('#job .job-description', { hasText: 'Build made-up things.' }).waitFor();
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('usage stays on the device and is sent at the first open of the day', async () => {
+  const log = () => { try { return readFileSync(path.join(root, 'data', 'app-usage.csv'), 'utf8').trim().split('\n'); } catch { return []; } };
+  const before = log().length;
+  const { context, page, errors } = await signIn({ viewport: { width: 1280, height: 800 } });
+  await until(() => log().length === before + 1); // a new device: this is its first open today
+  const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('app-usage')).lines);
+  await page.reload();
+  await page.locator('tbody').getByText('Acme').waitFor();
+  assert.ok((await kept()).some((line) => line.includes(',open,')));
+  assert.equal(log().length, before + 1); // nothing more was sent
+  // The next day, the first open sends what was kept.
+  await page.evaluate(() => localStorage.setItem('app-usage', JSON.stringify({ ...JSON.parse(localStorage.getItem('app-usage')), sentDay: '2000-01-01' })));
+  await page.reload();
+  await until(() => log().length > before + 1);
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('app-usage')).lines.length === 0);
   assert.deepEqual(errors, []);
   await context.close();
 });

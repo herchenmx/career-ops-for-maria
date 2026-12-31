@@ -1,10 +1,34 @@
 // Noting when the app is used, and the Usage screen.
-import { get } from './api.js';
+import { TIME_ZONE } from '../shared.js';
+import { get, post } from './api.js';
 import { $, el } from './dom.js';
 import { openViewer } from './viewer.js';
 
+// Kept on this device and sent at the first open of each day, so the data repo
+// does not get a commit every time the app is opened or closed.
 const windowId = Math.random().toString(36).slice(2, 10);
-export const logUsage = (event) => navigator.sendBeacon('/app/api/usage', `${event} ${windowId}`);
+const KEY = 'app-usage';
+const KEEP = 1000; // lines, if sending keeps failing
+
+const stored = () => {
+  try { return { lines: [], sentDay: '', ...JSON.parse(localStorage.getItem(KEY)) }; } catch { return { lines: [], sentDay: '' }; }
+};
+const store = (value) => localStorage.setItem(KEY, JSON.stringify(value));
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE }).format(new Date());
+
+export async function logUsage(event) {
+  const { lines, sentDay } = stored();
+  const next = [...lines, `${new Date().toISOString()},${event},${windowId}`].slice(-KEEP);
+  store({ lines: next, sentDay });
+  const day = today();
+  if (event !== 'open' || sentDay === day) return;
+  try {
+    await post('/app/api/usage', next.join('\n'));
+  } catch {
+    return; // kept, and sent at the next open
+  }
+  store({ lines: stored().lines.filter((line) => !next.includes(line)), sentDay: day });
+}
 
 const duration = (seconds) => {
   if (seconds === null) return 'open or missed';

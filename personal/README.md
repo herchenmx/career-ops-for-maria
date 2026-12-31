@@ -10,6 +10,7 @@ separate private repository.
 Visit the Render address and sign in (any username, the `APP_PASSWORD`). Render builds
 `deploy/Dockerfile` as described in `render.yaml` and redeploys on each commit to `main`,
 except commits that change only the files under `buildFilter` in `render.yaml`.
+The build runs the tests in `app/tests/`; if one fails, the previous version stays live.
 Saves are pushed to the private repo within seconds; it is pulled every minute.
 
 ## What each file does
