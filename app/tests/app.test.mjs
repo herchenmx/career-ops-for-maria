@@ -431,3 +431,11 @@ test('damaged state files are set aside instead of stopping the server', async (
   // Even a timer step that throws is only logged.
   await everyMinute({ tick: () => { throw new Error('boom'); }, remind: async () => { throw new Error('boom'); } });
 });
+
+test('the colours outside the stylesheet match it', () => {
+  const file = (name) => readFileSync(path.join(CODE, 'app', 'public', name), 'utf8');
+  const [accent, bg] = ['accent', 'bg'].map((name) => file('styles.css').match(new RegExp(`--${name}: (#[0-9a-f]+)`))[1]);
+  const manifest = JSON.parse(file('manifest.webmanifest'));
+  assert.deepEqual([manifest.theme_color, manifest.background_color], [accent, bg]);
+  for (const page of ['index.html', 'login.html']) assert.ok(file(page).includes(`name="theme-color" content="${accent}"`), page);
+});
