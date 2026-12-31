@@ -3,7 +3,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, appendFileSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -137,6 +137,24 @@ test('laptop: add a job, change it, and open every screen', async () => {
   await page.getByText('Hours in use').waitFor();
   await page.click('#doc button[aria-label=Close]');
 
+  // Headings and the menu sort the list.
+  appendFileSync(path.join(root, 'data', 'applications.md'), '| 2 | 2026-01-05 | Zeta | Analyst | N/A | Applied | ❌ | — | |\n');
+  await page.reload();
+  await page.locator('main tbody tr').nth(1).waitFor();
+  const companies = () => page.locator('main tbody td:nth-child(3)').allTextContents();
+  const heading = (name) => page.locator('main th .sort', { hasText: name });
+  await heading('Company').click();
+  const aToZ = await companies();
+  assert.deepEqual(aToZ, ['Acme', 'Zeta']);
+  await heading('Company').click();
+  assert.deepEqual(await companies(), [...aToZ].reverse());
+  await heading('Role').click();
+  assert.equal(await page.locator('main th[aria-sort=ascending]').textContent(), 'Role ↑');
+  await heading('Date').click();
+  assert.deepEqual(await companies(), ['Acme', 'Zeta']);
+  await heading('Date').click();
+  assert.deepEqual(await companies(), ['Zeta', 'Acme']);
+
   await page.fill('#search', 'nothing like this');
   await page.getByText('No job matches.').waitFor();
 
@@ -146,6 +164,11 @@ test('laptop: add a job, change it, and open every screen', async () => {
 
 test('phone: the list opens a job sheet', async () => {
   const { context, page, errors } = await signIn(devices['Pixel 7']);
+  await page.selectOption('#sort', 'Company:up');
+  assert.deepEqual(await page.locator('#cards strong').allTextContents(), ['Acme', 'Zeta']);
+  await page.selectOption('#sort', 'Company:down');
+  assert.deepEqual(await page.locator('#cards strong').allTextContents(), ['Zeta', 'Acme']);
+  await page.selectOption('#sort', 'Date:down');
   // The status changes from the list; notes are not shown there.
   const card = page.locator('#cards li').first();
   await card.locator('select').selectOption('Applied');
