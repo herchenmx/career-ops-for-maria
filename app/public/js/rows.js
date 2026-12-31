@@ -20,7 +20,7 @@ export const offersDocument = (row, kind) => WRITING_STATUSES.includes(row.Statu
   Boolean(data.written?.includes(`${row['#']}:${kind}`)) || String(row[DOCS[kind].column]).includes('output/');
 
 // Kept in the file for career-ops, not shown: the CV column already says whether there is a PDF.
-export const HIDDEN = ['Date', 'PDF'];
+export const HIDDEN = ['PDF'];
 export const shownColumns = () => [...new Set([...data.columns, ...Object.values(DOCS).map((d) => d.column)])]
   .filter((column) => !HIDDEN.includes(column));
 

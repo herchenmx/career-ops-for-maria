@@ -21,6 +21,14 @@
   <div class="filters">
     <input id="search" type="search" placeholder="Search company or role" aria-label="Search company or role">
     <select id="status" aria-label="Status"><option value="">All statuses</option></select>
+    <select id="sort" aria-label="Sort by">
+      <option value="Date:down">Newest first</option>
+      <option value="Date:up">Oldest first</option>
+      <option value="Company:up">Company A–Z</option>
+      <option value="Company:down">Company Z–A</option>
+      <option value="Role:up">Role A–Z</option>
+      <option value="Role:down">Role Z–A</option>
+    </select>
   </div>
   <main>
     <ul id="cards"></ul>

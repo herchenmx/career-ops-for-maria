@@ -49,7 +49,7 @@ function fillJob(row) {
   dialog.querySelector('.job-link').replaceChildren(...(posting ? [postingLink(posting)] : []));
 
   // Every other filled column, so ones added later show up without changes here.
-  const shownAbove = ['#', ...HIDDEN, 'Company', 'Role', 'Status', 'JD', 'URL', 'Score', 'Report', ...Object.values(DOCS).map((d) => d.column)];
+  const shownAbove = ['#', 'Date', ...HIDDEN, 'Company', 'Role', 'Status', 'JD', 'URL', 'Score', 'Report', ...Object.values(DOCS).map((d) => d.column)];
   dialog.querySelector('dl').replaceChildren(...data.columns
     .filter((column) => !shownAbove.includes(column) && has(row, column))
     .flatMap((column) => [el('dt', {}, column), el('dd', {}, ...richText(row[column]))]));
