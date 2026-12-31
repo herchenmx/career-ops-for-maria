@@ -4,32 +4,34 @@ import { $, button, el } from './dom.js';
 import { openEditor } from './editor.js';
 import { showJob } from './job.js';
 import { editNotes } from './notes.js';
-import { blank, evaluating, hasDescription, hasReport, isWriting, postingLink, postingOf, richText, shownColumns, statusOption, statusSelect } from './rows.js';
+import { blank, evaluating, hasDescription, isWriting, offersDocument, postingLink, postingOf, richText, shownColumns, statusOption, statusSelect } from './rows.js';
 import { data, onChange } from './store.js';
-import { offerEvaluation, showDocument } from './viewer.js';
+import { openEvaluation, showDocument } from './viewer.js';
 
 // Phone: the list shows what tells jobs apart. The status can be changed here;
 // everything else is one tap away.
 function card(row) {
   return el('li', {},
-    el('button', { type: 'button', onclick: () => showJob(row) },
+    el('button', { type: 'button', className: 'open', onclick: () => showJob(row) },
       el('span', { className: 'top' },
-        el('strong', {}, row.Company),
-        el('span', { className: 'score', title: 'Score' }, row.Score || '—')),
+        el('strong', {}, row.Company)),
       el('span', { className: 'role' }, row.Role)),
-    statusSelect(row));
+    el('div', { className: 'marks' },
+      el('button', { type: 'button', className: 'score', ariaLabel: `Evaluation of ${row.Company}`, onclick: () => openEvaluation(row) },
+        evaluating(row) ? '…' : row.Score || '—'),
+      statusSelect(row)));
 }
 
 function cell(row, column) {
   const value = row[column] || '';
   if (column === 'JD' && hasDescription(row)) return [button('View', () => showDocument(row, 'jd', 'Job description'))];
   if (column === 'Score') {
-    return [button(evaluating(row) ? '…' : value || '—', () => (hasReport(row)
-      ? showDocument(row, 'report', 'Evaluation') : offerEvaluation(row)))];
+    return [button(evaluating(row) ? '…' : value || '—', () => openEvaluation(row))];
   }
   const doc = Object.entries(DOCS).find(([, d]) => d.column === column);
   if (doc) {
     const [kind] = doc;
+    if (!offersDocument(row, kind)) return ['—'];
     return [button(isWriting(row, kind) ? '…' : value.includes('output/') ? 'PDF' : 'Create', () => openEditor(row, kind))];
   }
   if (column === 'URL' && postingOf(value)) return [postingLink(postingOf(value))];

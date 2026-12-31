@@ -143,6 +143,12 @@ test('phone: the list opens a job sheet', async () => {
   const card = page.locator('#cards li').first();
   await card.locator('select').selectOption('Applied');
   await card.locator('select.applied').waitFor();
+  // The score on a card opens the evaluation at once.
+  await card.getByRole('button', { name: /^Evaluation of/ }).click();
+  await page.locator('#doc h2', { hasText: 'Evaluation' }).waitFor();
+  assert.equal(await page.locator('#job[open]').count(), 0);
+  await page.mouse.click(5, 5);
+  await page.locator('#doc').waitFor({ state: 'hidden' });
   assert.equal(await page.locator('dialog[open]').count(), 0);
   assert.equal(await page.locator('#cards .meta').count(), 0);
   // Sheets have no close button; a tap outside closes them, asking if something would be lost.
@@ -150,7 +156,7 @@ test('phone: the list opens a job sheet', async () => {
   assert.equal(await page.getByRole('button', { name: 'Close' }).count(), 0);
   await page.mouse.click(5, 5);
   await page.locator('#add').waitFor({ state: 'hidden' });
-  await page.locator('#cards button').first().click();
+  await page.locator('#cards .open').first().click();
   await page.locator('#job .job-role', { hasText: 'Product Manager' }).waitFor();
   await page.locator('#job .job-description', { hasText: 'Build made-up things.' }).waitFor();
   await page.locator('#job').getByRole('link', { name: 'Open job posting' }).waitFor();

@@ -1,5 +1,5 @@
 // What a tracker row says, and the pieces several screens show for it.
-import { DOCS, STATUS_NAMES } from '../shared.js';
+import { APPLIED_STATUS, DOCS, STATUS_NAMES } from '../shared.js';
 import { jobPath, post, SignedOut } from './api.js';
 import { el } from './dom.js';
 import { data, load, redraw } from './store.js';
@@ -15,6 +15,9 @@ export const hasDescription = (row) => String(row.JD).includes('jds/');
 export const evaluating = (row) => data.evaluating?.includes(row['#']);
 export const canEvaluate = (row) => !hasReport(row) && hasDescription(row);
 export const isWriting = (row, kind) => data.writing?.includes(`${row['#']}:${kind}`);
+// Once applied, writing a CV or letter is too late: only what was already written is shown.
+export const offersDocument = (row, kind) => row.Status !== APPLIED_STATUS || isWriting(row, kind) ||
+  Boolean(data.written?.includes(`${row['#']}:${kind}`)) || String(row[DOCS[kind].column]).includes('output/');
 
 // Kept in the file for career-ops, not shown: the CV column already says whether there is a PDF.
 export const HIDDEN = ['Date', 'PDF'];

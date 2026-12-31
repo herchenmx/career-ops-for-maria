@@ -33,6 +33,13 @@ export function readDocument(root, id, kind) {
   return { ...saved, pdf: existsSync(outputFile(root, row, kind, 'pdf')) };
 }
 
+/** Which CVs and letters have been written, as "id:kind". */
+export function written(root, rows) {
+  return rows.flatMap((row) => Object.keys(DOCS)
+    .filter((kind) => ['json', 'pdf'].some((ext) => existsSync(outputFile(root, row, kind, ext))))
+    .map((kind) => `${row['#']}:${kind}`));
+}
+
 export function saveDraft(root, id, kind, { language = '', draft }) {
   const row = requireRow(root, id);
   const ok = kind === 'cv' ? typeof draft === 'string' && draft.trim()

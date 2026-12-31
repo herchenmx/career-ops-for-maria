@@ -4,7 +4,7 @@ import path from 'node:path';
 import { cell } from '../../../tracker-utils.mjs';
 import { Duplicate, addJob } from '../add-job.mjs';
 import { CODE, runScript } from '../core.mjs';
-import { writing } from '../documents.mjs';
+import { writing, written } from '../documents.mjs';
 import { blocker, evaluations, startEvaluation } from '../evaluate.mjs';
 import { jobUrl } from '../fetch-job.mjs';
 import { body, json, jsonBody, route } from '../http.mjs';
@@ -22,13 +22,17 @@ export function jobRoutes({ root, syncStatusFile, fetchPosting, evaluate }) {
   const setStatus = (args) => runScript(root, 'set-status.mjs', [...args, '--source', 'web', '--json'], { timeout: 30_000 });
 
   return [
-    route('GET', '/app/api/jobs', (req, res) => json(res, {
-      ...readTracker(root),
-      statuses: statusLabels(STATES_FILE),
-      warning: syncWarning(),
-      ...evaluations(),
-      ...writing(),
-    })),
+    route('GET', '/app/api/jobs', (req, res) => {
+      const tracker = readTracker(root);
+      json(res, {
+        ...tracker,
+        written: written(root, tracker.rows),
+        statuses: statusLabels(STATES_FILE),
+        warning: syncWarning(),
+        ...evaluations(),
+        ...writing(),
+      });
+    }),
 
     route('GET', /^\/app\/api\/jobs\/(\d+)\/(jd|report)$/, (req, res, [, id, kind]) => {
       const text = readRowDocument(root, id, kind);

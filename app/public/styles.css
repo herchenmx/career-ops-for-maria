@@ -129,10 +129,12 @@ footer { padding: var(--space-l); text-align: center; }
   #cards:empty { display: none; }
   #cards li + li { border-top: 1px solid var(--line); }
   #cards li { position: relative; }
-  #cards select { position: absolute; top: var(--space-sm); right: var(--space-m); }
-  #cards button { display: grid; gap: 2px; width: 100%; padding: var(--space-m) 14px; text-align: left; border: 0; border-radius: 0; background: none; }
-  /* The right-hand room is for the status dropdown, which lies over the card. */
-  .top { display: flex; justify-content: space-between; align-items: center; gap: var(--space-sm); min-height: 28px; padding-right: 126px; }
+  /* The score and status lie over the card, each with its own tap. */
+  .marks { position: absolute; top: var(--space-s); right: var(--space-sm); display: flex; align-items: center; gap: 2px; }
+  #cards .open { display: grid; gap: 2px; width: 100%; padding: var(--space-m) 14px; text-align: left; border: 0; border-radius: 0; background: none; }
+  /* The right-hand room is for the score and status. */
+  #cards .score { padding: var(--space-s); border: 0; background: none; text-decoration: underline; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: var(--space-sm); min-height: 28px; padding-right: 176px; }
   .top strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .role { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .job-body { padding-bottom: 32px; }

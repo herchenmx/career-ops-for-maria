@@ -1,7 +1,7 @@
 // The read-only pop-up (description, evaluation, statistics) and starting an evaluation.
 import { get, jobPath, post } from './api.js';
 import { $, button, el } from './dom.js';
-import { canEvaluate, evaluating } from './rows.js';
+import { canEvaluate, evaluating, hasReport } from './rows.js';
 import { data, load } from './store.js';
 
 /** Open the pop-up with a title; returns its empty body. */
@@ -38,8 +38,10 @@ export async function startEvaluation(id) {
   await load();
 }
 
-// What a Score cell opens when there is no report yet.
-export function offerEvaluation(row) {
+/** What tapping a score opens: the report, or the offer to run it. */
+export const openEvaluation = (row) => (hasReport(row) ? showDocument(row, 'report', 'Evaluation') : offerEvaluation(row));
+
+function offerEvaluation(row) {
   const body = openViewer(`Evaluation · ${row.Company}`);
   if (evaluating(row)) body.textContent = 'The evaluation is running. It takes a few minutes; you can close this.';
   else if (!canEvaluate(row)) body.textContent = 'There is no saved job description to evaluate.';

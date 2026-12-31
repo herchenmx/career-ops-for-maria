@@ -1,5 +1,5 @@
 // Adding a job: paste a link, check what was fetched, choose a status, save.
-import { DOCS } from '../shared.js';
+import { APPLIED_STATUS, DOCS } from '../shared.js';
 import { post } from './api.js';
 import { $, busy, problem } from './dom.js';
 import { writeDocument } from './editor.js';
@@ -10,6 +10,17 @@ import { startEvaluation } from './viewer.js';
 const linkForm = $('#add-link');
 const jobForm = $('#add-job');
 let pendingUrl = '';
+
+// A CV or letter is not offered for a job already applied to.
+function offerDocuments() {
+  const tooLate = jobForm.status.value === APPLIED_STATUS;
+  for (const kind of Object.keys(DOCS)) {
+    const box = jobForm.elements.namedItem(kind);
+    box.closest('label').hidden = tooLate;
+    if (tooLate) box.checked = false;
+  }
+}
+jobForm.status.addEventListener('change', offerDocuments);
 
 export function openAdd(link = '') {
   linkForm.reset();
@@ -35,7 +46,8 @@ linkForm.addEventListener('submit', (e) => {
     jobForm.role.value = job.role;
     jobForm.text.value = job.text;
     jobForm.status.replaceChildren(...data.statuses.map(statusOption));
-    jobForm.status.value = 'Applied';
+    jobForm.status.value = APPLIED_STATUS;
+    offerDocuments();
     problem(jobForm.querySelector('.problem'), job.problem ? `${job.problem} Fill in the details below.`
       : !job.text || !job.company || !job.role ? 'Not everything could be read. Fill in what is missing.' : '');
     problem(jobForm.querySelector('.save-problem'), '');

@@ -442,3 +442,13 @@ test('the colours outside the stylesheet match it', () => {
   assert.deepEqual([manifest.theme_color, manifest.background_color], [accent, bg]);
   for (const page of ['index.html', 'login.html']) assert.ok(file(page).includes(`name="theme-color" content="${accent}"`), page);
 });
+
+test('the job list says which documents have been written', async () => {
+  const list = async () => (await fetch(`${base}/app/api/jobs`, { headers: { cookie } })).json();
+  const { rows, written: before } = await list();
+  const row = rows[0];
+  assert.ok(!before.includes(`${row['#']}:letter`));
+  const res = await fetch(`${base}/app/api/jobs/${row['#']}/letter/draft`, { method: 'POST', headers: { cookie }, body: JSON.stringify({ draft: { greeting: 'Hello' } }) });
+  assert.equal(res.status, 200);
+  assert.ok((await list()).written.includes(`${row['#']}:letter`));
+});

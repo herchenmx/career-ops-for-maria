@@ -8,6 +8,7 @@ export const PAGE_WIDTH = 794;
 export const NEW_STATUS = 'Speculative';
 export const INTERESTED_STATUS = 'Evaluated';
 export const UNFIT_STATUS = 'SKIP';
+export const APPLIED_STATUS = 'Applied';
 export const STATUS_NAMES = { [NEW_STATUS]: 'New', [INTERESTED_STATUS]: 'Interested', [UNFIT_STATUS]: 'Unfit' };
 
 /** The documents written for a job, and the tracker column that links each. */
