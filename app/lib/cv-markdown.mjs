@@ -1,5 +1,5 @@
 // CV markdown → one HTML page, used for both the preview and the PDF.
-// Copied from web-ui/server/lib/cv-markdown.mjs so the app does not depend on web-ui.
+// Copied from career-ops-ui (server/lib/cv-markdown.mjs), MIT licence: ../LICENSE.career-ops-ui.
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import MarkdownIt from 'markdown-it';

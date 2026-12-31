@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Server start: fetch the private data, then run saving, the web UI, the job tracker app and the password gate.
+# Server start: fetch the private data, then run saving, the job tracker app and the front door.
 set -uo pipefail
 CODE="$(cd "$(dirname "$0")/.." && pwd)"
 : "${APP_PASSWORD:?set APP_PASSWORD}"
@@ -49,19 +49,14 @@ export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EM
 bash "$CODE/personal/link.sh" || exit 1
 
 bash "$CODE/deploy/sync.sh" loop & SYNC=$!
-HOSTS="${RENDER_EXTERNAL_HOSTNAME:-}${EXTRA_HOST:+,$EXTRA_HOST}"
-# The web UI only listens inside the server and never sees the password or token.
-env -u APP_PASSWORD -u TRACKER_TOKEN -u GIT_CONFIG_COUNT \
-  ALLOWED_HOSTS="$HOSTS" CAREER_OPS_ROOT="$CODE" HOST=127.0.0.1 PORT=4317 \
-  node "$CODE/web-ui/server/index.mjs" & WEB=$!
 env -u TRACKER_TOKEN -u GIT_CONFIG_COUNT CAREER_OPS_ROOT="$CODE" node "$CODE/app/server.mjs" & APP=$!
 env -u TRACKER_TOKEN -u GIT_CONFIG_COUNT node "$CODE/deploy/gate.mjs" & GATE=$!
 
 shutdown() {
-  kill $WEB $APP $GATE $SYNC 2>/dev/null; wait $SYNC 2>/dev/null
+  kill $APP $GATE $SYNC 2>/dev/null; wait $SYNC 2>/dev/null
   bash "$CODE/deploy/sync.sh" once
   exit "${1:-0}"
 }
 trap 'shutdown 0' TERM INT
-wait -n $WEB $APP $GATE $SYNC
+wait -n $APP $GATE $SYNC
 shutdown 1

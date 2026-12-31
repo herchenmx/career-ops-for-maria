@@ -1,4 +1,31 @@
-> This is a customised copy of [career-ops](https://github.com/career-ops-hq/career-ops) by [santifer](https://santifer.io), with [career-ops-ui](https://github.com/Fighter90/career-ops-ui) by Fighter90 in `web-ui/`. What I added is described in [personal/README.md](personal/README.md).
+> This is a customised copy of [career-ops](https://github.com/career-ops-hq/career-ops) by [santifer](https://santifer.io), with its own web app in `app/`. Server set-up and local changes: [personal/README.md](personal/README.md).
+
+## This copy's web app
+
+This copy first used [career-ops-ui](https://github.com/Fighter90/career-ops-ui) by Fighter90, in `web-ui/`, as its website. So many changes were needed to fit my way of working that we dropped `web-ui/` and built [`app/`](app/) instead: a small installable web app (for an Android phone and a laptop) over the same career-ops files. Its CV layout code is copied from career-ops-ui ([licence](app/LICENSE.career-ops-ui)).
+
+**What it does**
+- **Add a job from its link** (or share the link to the app). Company, role and description are fetched and saved, LinkedIn through BrightData. A job can be added as already applied without evaluating it.
+- **One list of jobs:** search, filter by status, change status and notes in place. A table on a laptop; on a phone, cards with bottom sheets that close by swiping or tapping outside.
+- **Evaluate** a saved job with Claude and read the report.
+- **Tailored CV and cover letter:** drafted by Claude in a chosen language, edited in the app, saved as PDF. Offered only before applying.
+- **Scan** chosen company job boards on a schedule, with push notifications and a daily reminder to go through new jobs.
+- **Edit** the CV, profile and profile notes.
+- **Private data stays private:** everything is saved to a separate private repository.
+
+**Where it differs from the original career-ops-ui**
+
+| career-ops-ui | `app/` |
+|---|---|
+| Statuses as career-ops names them | Speculative, Evaluated and SKIP are shown as New, Interested and Unfit |
+| Evaluate is a page of its own, including pasted job descriptions | A job is added from a link first; the description can be pasted if fetching fails |
+| Choice of many AI providers, set in a settings page | Claude only, keys set on the server |
+| Many interface languages | English |
+| Dashboard, job map, statistics, pipeline and reports pages | None of these |
+| Deep research, outreach, interview preparation, follow-ups, batch runs, apply helper and other modes | None of these; run them with career-ops in Claude Code |
+| Kanban board with interview times | No board; notes are a plain text field |
+| Sign-in handled by whoever hosts it | Its own password page |
+| No phone install, sharing or notifications | All three |
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/wordmark-dark.svg"><img src="docs/wordmark-light.svg" alt="career-ops" width="250" height="56"></picture></p>
 

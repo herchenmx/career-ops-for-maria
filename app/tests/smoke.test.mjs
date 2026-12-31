@@ -65,10 +65,13 @@ async function signIn(options) {
 const tracker = () => readFileSync(path.join(root, 'data', 'applications.md'), 'utf8');
 const until = async (check) => { for (let i = 0; i < 300 && !check(); i++) await new Promise((r) => setTimeout(r, 100)); assert.ok(check()); };
 
-test('the gate keeps the app and the rest behind a password', async () => {
+test('the front door passes the app through, locked, and sends every other address to it', async () => {
   assert.equal((await fetch(`${base}/healthz`)).status, 200);
+  for (const address of ['/', '/api/tracker', '/index.html']) {
+    const res = await fetch(`${base}${address}`, { redirect: 'manual' });
+    assert.deepEqual([res.status, res.headers.get('location')], [303, '/app/'], address);
+  }
   assert.equal((await fetch(`${base}/app/api/jobs`)).status, 401);
-  assert.equal((await fetch(`${base}/`)).status, 401);
 });
 
 test('laptop: add a job, change it, and open every screen', async () => {
