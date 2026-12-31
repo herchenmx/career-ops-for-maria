@@ -14,6 +14,7 @@
     <h1>Jobs</h1>
     <span id="count"></span>
     <button type="button" id="files-open">CV &amp; profile</button>
+    <button type="button" id="scan-open">Scan</button>
     <button type="button" id="add-open">+ Add job</button>
   </header>
   <p id="warning" role="alert" hidden></p>
@@ -131,6 +132,44 @@
         <div class="draft-actions"><button class="primary">Save</button></div>
       </div>
     </form>
+  </dialog>
+  <dialog id="scan" class="wide" tabindex="-1">
+    <div class="doc-head">
+      <h2>Scan</h2>
+      <button type="button" id="scan-close" aria-label="Close">✕</button>
+    </div>
+    <div class="scan-body">
+      <p class="problem" role="status" hidden></p>
+      <section>
+        <h3>New jobs <span id="match-count"></span></h3>
+        <ul id="matches"></ul>
+      </section>
+      <section>
+        <label class="check"><input type="checkbox" id="scan-enabled"> Scan automatically</label>
+        <label>How often <select id="scan-every"></select></label>
+        <label class="check"><input type="checkbox" id="scan-remind"> Remind me at 4pm to go through new jobs</label>
+        <p id="scan-result"></p>
+        <p><button type="button" id="scan-now">Scan now</button> <button type="button" id="push-on">Notify this device</button></p>
+      </section>
+      <details>
+        <summary>Companies <span id="company-count"></span></summary>
+        <form id="company-form">
+          <input name="name" placeholder="Company name" aria-label="Company name" required>
+          <input name="url" placeholder="Careers page or job link" aria-label="Careers page or job link" required>
+          <button class="primary">Add company</button>
+        </form>
+        <input id="company-search" type="search" placeholder="Search companies" aria-label="Search companies">
+        <ul id="companies"></ul>
+      </details>
+      <details>
+        <summary>Keywords</summary>
+        <form id="keyword-form">
+          <label>Job title must contain one of (one per line)<textarea name="positive" rows="10"></textarea></label>
+          <label>And none of<textarea name="negative" rows="8"></textarea></label>
+          <button class="primary">Save keywords</button>
+        </form>
+      </details>
+    </div>
   </dialog>
   <dialog id="doc">
     <div class="doc-head">

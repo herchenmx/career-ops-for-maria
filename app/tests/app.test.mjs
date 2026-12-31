@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { lstatSync, mkdtempSync, mkdirSync, readdirSync, symlinkSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, lstatSync, mkdtempSync, mkdirSync, readdirSync, symlinkSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -11,6 +11,10 @@ import { evaluateJob } from '../lib/evaluate.mjs';
 import { readUserFile, saveUserFile } from '../lib/files.mjs';
 import { reportHtml } from '../lib/report-html.mjs';
 import { usageStats } from '../lib/usage.mjs';
+import { addCompany, readPortals, setEnabled, setKeywords } from '../lib/portals.mjs';
+import { createPush } from '../lib/push.mjs';
+import { addMatches } from '../lib/add-job.mjs';
+import { createScanner } from '../lib/scan.mjs';
 import { readRowDocument, readTracker } from '../lib/tracker.mjs';
 import { createApp } from '../server.mjs';
 import { issueToken, signedIn } from '../lib/auth.mjs';
@@ -302,4 +306,114 @@ test('usage is the time from each window opening to closing', () => {
   assert.equal(days, 2);
   assert.deepEqual(sessions.map((s) => [s.day, s.from, s.seconds]), [['2026-12-03', '00:30', null], ['2026-12-01', '08:55', null], ['2026-12-01', '08:50', 1200]]);
   assert.deepEqual(hours.map((h) => h.hour), [0, 8, 9]);
+});
+
+const PORTALS = `# top
+title_filter:
+  # about matching
+  positive:
+    - "AI"
+  negative:
+    - "Java "
+  seniority_boost:
+    - "Senior"
+tracked_companies:
+
+  - name: Old Co
+    careers_url: https://jobs.ashbyhq.com/oldco
+    enabled: false
+
+# next
+job_boards: []
+`;
+
+test('companies and keywords are edited without losing the rest of portals.yml', async () => {
+  const data = makeRoot();
+  writeFileSync(path.join(data, 'portals.yml'), PORTALS);
+  const read = () => readFileSync(path.join(data, 'portals.yml'), 'utf8');
+  setEnabled(data, 'Old Co', true);
+  assert.equal(readPortals(data).companies[0].enabled, true);
+  await addCompany(data, { name: 'New: Co', url: 'jobs.lever.co/newco/123?x=1' }, async () => {});
+  assert.deepEqual(readPortals(data).companies.map((c) => c.url), ['https://jobs.lever.co/newco', 'https://jobs.ashbyhq.com/oldco']);
+  await assert.rejects(addCompany(data, { name: 'Other', url: 'https://jobs.lever.co/newco' }), /already on the list/);
+  await assert.rejects(addCompany(data, { name: 'Own site', url: 'https://example.org/careers' }), /not a job board/);
+  const before = read();
+  await assert.rejects(addCompany(data, { name: 'Gone', url: 'https://jobs.ashbyhq.com/gone' }, async () => { throw new Error('404'); }), /could not be read/);
+  assert.equal(read(), before);
+  setKeywords(data, { positive: ['Product Owner', 'AI'], negative: [] });
+  assert.deepEqual(readPortals(data).keywords, { positive: ['Product Owner', 'AI'], negative: [] });
+  assert.match(read(), /# about matching[\s\S]*seniority_boost:\n {4}- "Senior"[\s\S]*# next/);
+  assert.throws(() => setKeywords(data, { positive: [], negative: [] }), /at least one/);
+});
+
+test('a scan adds each new match once as Speculative, with its description', async () => {
+  const data = makeRoot();
+  const history = path.join(data, 'data', 'scan-history.tsv');
+  const line = (url, title, status = 'added') => [url, '2026-12-01', 'ashby', title, 'Acme', status, 'Berlin'].join('\t');
+  writeFileSync(history, `${line('https://jobs.ashbyhq.com/acme/old', 'Old')}\n`);
+  const sent = [];
+  let time = Date.now();
+  const scanner = createScanner(data, {
+    scan: async () => {
+      appendFileSync(history, [line('https://jobs.ashbyhq.com/acme/1', 'Product Manager'), line('https://jobs.ashbyhq.com/acme/2', 'Product Manager'),
+        line('https://jobs.ashbyhq.com/acme/3', 'Intern', 'skipped_title'), ''].join('\n'));
+      return 'Boards failed: 1';
+    },
+    describe: async (url) => `About ${url}`,
+    notify: async (m) => sent.push(m),
+    now: () => time,
+  });
+  assert.equal(scanner.tick(), null); // off until switched on
+  scanner.set({ enabled: true, everyHours: 24 });
+  await scanner.tick();
+  const { rows } = readTracker(data);
+  const added = rows.filter((r) => r.Company === 'Acme');
+  assert.deepEqual(added.map((r) => r.Status), ['Speculative', 'Speculative']);
+  assert.ok(added.every((r) => r.JD.startsWith('local:jds/')));
+  assert.match(sent[0].body, /^2 new jobs\. 1 job board could not be read\./);
+  assert.equal(scanner.tick(), null); // not due yet
+  time += 25 * 3_600_000;
+  await scanner.tick();
+  assert.equal(readTracker(data).rows.filter((r) => r.Company === 'Acme').length, 2);
+  assert.deepEqual(readdirSync(path.join(data, 'reports')), []);
+});
+
+test('notifications go to registered devices and forget dead ones', async () => {
+  const data = makeRoot();
+  const sent = [];
+  const push = createPush(data, 'a password', async (device) => {
+    if (device.endpoint.endsWith('dead')) throw Object.assign(new Error('gone'), { statusCode: 410 });
+    sent.push(device.endpoint);
+  });
+  assert.equal(push.publicKey, createPush(data, 'a password').publicKey);
+  assert.equal(push.subscribe({ endpoint: 'http://x', keys: {} }), false);
+  for (const id of ['live', 'dead']) assert.ok(push.subscribe({ endpoint: `https://push.example/${id}`, keys: { p256dh: 'p', auth: 'a' } }));
+  await push.notify({ title: 't' });
+  await push.notify({ title: 't' });
+  assert.deepEqual(sent, ['https://push.example/live', 'https://push.example/live']);
+});
+
+test('the scan pages need a sign-in', async () => {
+  assert.equal((await get('/app/api/scan', {})).status, 401);
+  assert.equal((await fetch(`${base}/app/api/scan/run`, { method: 'POST' })).status, 401);
+});
+
+test('the 4pm reminder goes out once a day, only when there are new jobs', async () => {
+  const data = makeRoot();
+  const sent = [];
+  let time = Date.parse('2026-12-01T14:00:00Z'); // 15:00 in Germany
+  const scanner = createScanner(data, { notify: async (m) => sent.push(m), now: () => time });
+  await scanner.remind();
+  time += 3_600_000;
+  await scanner.remind(); // nothing new yet
+  await addMatches(data, [{ url: 'https://jobs.ashbyhq.com/acme/9', company: 'Acme', role: 'PM' }], async () => '');
+  time -= 3_600_000;
+  await scanner.remind(); // before 4pm
+  time += 3_600_000;
+  await scanner.remind();
+  await scanner.remind();
+  assert.deepEqual(sent, [{ title: 'New jobs to go through', body: '1 waiting.', url: '/app/?status=Speculative' }]);
+  time += 86_400_000;
+  await scanner.remind();
+  assert.equal(sent.length, 2);
 });

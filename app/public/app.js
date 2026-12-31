@@ -5,6 +5,9 @@ const el = (tag, props = {}, ...children) => {
   return node;
 };
 let data = { columns: [], rows: [], statuses: [] };
+// career-ops' own statuses, under the names this app shows.
+const STATUS_NAMES = { Speculative: 'New', Evaluated: 'Interested', SKIP: 'Unfit' };
+const statusName = (status) => STATUS_NAMES[status] || status;
 
 async function api(path) {
   const res = await fetch(path);
@@ -83,7 +86,7 @@ function watch() {
 function statusSelect(row) {
   const options = [...new Set([...data.statuses, row.Status])];
   const select = el('select', { className: `pill ${tone(row.Status)}`, ariaLabel: `Status of ${row.Company}` },
-    ...options.map((s) => el('option', { value: s }, s)));
+    ...options.map((s) => el('option', { value: s }, statusName(s))));
   select.value = row.Status;
   select.addEventListener('change', async () => {
     select.disabled = true;
@@ -303,7 +306,7 @@ function card(row) {
   return el('li', {}, el('button', { type: 'button', onclick: () => showJob(row) },
     el('span', { className: 'top' },
       el('strong', {}, row.Company),
-      el('span', { className: `pill ${tone(row.Status)}` }, row.Status)),
+      el('span', { className: `pill ${tone(row.Status)}` }, statusName(row.Status))),
     el('span', { className: 'role' }, row.Role),
     el('span', { className: 'meta' }, meta.join(' · '))));
 }
@@ -411,7 +414,7 @@ async function load() {
   const select = $('#status');
   const chosen = select.value;
   const statuses = [...new Set([...data.statuses, ...data.rows.map((r) => r.Status).filter(Boolean)])];
-  select.replaceChildren(el('option', { value: '' }, 'All statuses'), ...statuses.map((s) => el('option', { value: s }, s)));
+  select.replaceChildren(el('option', { value: '' }, 'All statuses'), ...statuses.map((s) => el('option', { value: s }, statusName(s))));
   select.value = chosen;
   $('#warning').textContent = data.warning;
   $('#warning').hidden = !data.warning;
@@ -421,7 +424,7 @@ async function load() {
 
 // Tapping outside closes a pop-up; on a phone, so does swiping it down.
 function closable(dialog) {
-  const typing = () => dialog.id === 'editor' || dialog.id === 'files' || (dialog.id === 'add' && !jobForm.hidden) ||
+  const typing = () => dialog.id === 'editor' || dialog.id === 'scan' || dialog.id === 'files' || (dialog.id === 'add' && !jobForm.hidden) ||
     (dialog.id === 'notes' && $('#note-form').notes.value !== $('#note-form').notes.defaultValue);
   dialog.addEventListener('click', (e) => {
     const box = dialog.getBoundingClientRect();
@@ -498,7 +501,7 @@ linkForm.addEventListener('submit', (e) => {
     jobForm.company.value = job.company;
     jobForm.role.value = job.role;
     jobForm.text.value = job.text;
-    jobForm.status.replaceChildren(...data.statuses.map((s) => el('option', { value: s }, s)));
+    jobForm.status.replaceChildren(...data.statuses.map((s) => el('option', { value: s }, statusName(s))));
     jobForm.status.value = 'Applied';
     problem(jobForm.querySelector('.problem'), job.problem ? `${job.problem} Fill in the details below.`
       : !job.text || !job.company || !job.role ? 'Not everything could be read. Fill in what is missing.' : '');
@@ -529,6 +532,139 @@ jobForm.addEventListener('submit', (e) => {
 $('#add-open').addEventListener('click', () => openAdd());
 
 const windowId = Math.random().toString(36).slice(2, 10);
+// Scanning: new matches, the schedule, companies and keywords.
+const scanDialog = $('#scan');
+const scanProblem = (text) => problem($('#scan .problem'), text);
+let scanData = null;
+let scanPoll = null;
+
+// On Android, ask for Chrome itself: an installed app would otherwise open links inside itself.
+document.addEventListener('click', (e) => {
+  const link = e.target.closest('a[target="_blank"]');
+  if (!link || !/Android/i.test(navigator.userAgent) || !/^https?:$/.test(link.protocol) || link.origin === location.origin) return;
+  e.preventDefault();
+  const scheme = link.protocol.slice(0, -1);
+  location.href = `intent://${link.href.slice(scheme.length + 3).replace(/#.*$/, '')}#Intent;scheme=${scheme};package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(link.href)};end`;
+});
+
+async function post(path, content) {
+  const res = await fetch(path, { method: 'POST', body: content });
+  if (res.status === 401) { location.href = '/app/login.html'; throw new Error('Signed out'); }
+  const answer = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(answer.error || 'That did not work. Try again.');
+  return answer;
+}
+
+// Do something in the scan window, then show the result.
+async function scanAction(work) {
+  scanProblem('');
+  try {
+    await work();
+  } catch (error) {
+    scanProblem(error.message);
+  }
+  await loadScan().catch(() => scanProblem('The scan page could not be loaded.'));
+}
+
+function matchItem(match) {
+  const decide = (status) => () => scanAction(async () => {
+    const res = await fetch(`/app/api/jobs/${encodeURIComponent(match.id)}/status`, { method: 'POST', body: status });
+    if (!res.ok) throw new Error('The choice was not saved. Try again.');
+    load().catch(() => {});
+  });
+  return el('li', {},
+    el('div', {}, el('strong', {}, match.company), el('div', {}, match.role),
+      match.url ? el('a', { href: match.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open posting') : ''),
+    el('div', { className: 'choices' },
+      el('button', { type: 'button', onclick: decide('Evaluated') }, 'Interested'),
+      el('button', { type: 'button', onclick: decide('SKIP') }, 'Unfit')));
+}
+
+const EVERY = { 6: 'Every 6 hours', 12: 'Every 12 hours', 24: 'Once a day', 48: 'Every 2 days', 168: 'Once a week' };
+
+function showCompanies() {
+  const wanted = $('#company-search').value.trim().toLowerCase();
+  const on = scanData.companies.filter((c) => c.enabled).length;
+  $('#company-count').textContent = `(${on} on)`;
+  $('#companies').replaceChildren(...scanData.companies
+    .filter((c) => c.name.toLowerCase().includes(wanted))
+    .sort((a, b) => b.enabled - a.enabled)
+    .map((c) => {
+      const box = el('input', { type: 'checkbox', checked: c.enabled });
+      box.addEventListener('change', () => scanAction(() => post('/app/api/scan/companies/toggle', JSON.stringify({ name: c.name, enabled: box.checked }))));
+      return el('li', {}, el('label', { className: 'check' }, box, c.name));
+    }));
+}
+
+async function loadScan({ keywords = false } = {}) {
+  clearTimeout(scanPoll);
+  const found = await api('/app/api/scan');
+  const finished = scanData?.running && !found.running;
+  scanData = found;
+  if (found.problem) scanProblem(found.problem);
+  $('#match-count').textContent = found.matches.length ? `(${found.matches.length})` : '';
+  $('#matches').replaceChildren(...(found.matches.length ? found.matches.slice().reverse().map(matchItem) : [el('li', {}, 'Nothing waiting.')]));
+  $('#scan-enabled').checked = found.enabled;
+  $('#scan-remind').checked = found.remind;
+  $('#scan-every').replaceChildren(...found.frequencies.map((h) => el('option', { value: h }, EVERY[h])));
+  $('#scan-every').value = found.everyHours;
+  const last = found.lastRun ? `Last scan ${new Date(found.lastRun).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}. ` : '';
+  $('#scan-result').textContent = found.running ? 'Scanning… this can take a few minutes.' : `${last}${found.result}`;
+  $('#scan-now').disabled = found.running;
+  showCompanies();
+  if (keywords) for (const list of ['positive', 'negative']) $('#keyword-form')[list].value = found.keywords[list].join('\n');
+  if (finished) load().catch(() => {});
+  if (found.running && scanDialog.open) scanPoll = setTimeout(() => loadScan().catch(() => {}), 5000);
+}
+
+function openScan() {
+  scanProblem('');
+  scanDialog.showModal();
+  loadScan({ keywords: true }).catch(() => scanProblem('The scan page could not be loaded.'));
+}
+$('#scan-open').addEventListener('click', openScan);
+$('#scan-close').addEventListener('click', () => scanDialog.close());
+const saveSchedule = () => scanAction(() => post('/app/api/scan/settings',
+  JSON.stringify({ enabled: $('#scan-enabled').checked, everyHours: Number($('#scan-every').value), remind: $('#scan-remind').checked })));
+$('#scan-enabled').addEventListener('change', saveSchedule);
+$('#scan-every').addEventListener('change', saveSchedule);
+$('#scan-remind').addEventListener('change', saveSchedule);
+$('#scan-now').addEventListener('click', () => scanAction(() => post('/app/api/scan/run', '{}')));
+$('#company-search').addEventListener('input', () => scanData && showCompanies());
+$('#company-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const form = e.target;
+  busy(form, 'Checking the job board…', () => scanAction(async () => {
+    const name = form.elements.namedItem('name').value;
+    await post('/app/api/scan/companies', JSON.stringify({ name, url: form.url.value }));
+    form.reset();
+    scanProblem(`${name} was added.`);
+  }));
+});
+$('#keyword-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const words = (list) => form[list].value.split('\n').filter((w) => w.trim());
+  busy(form, 'Saving…', () => scanAction(async () => {
+    await post('/app/api/scan/keywords', JSON.stringify({ positive: words('positive'), negative: words('negative') }));
+    scanProblem('Keywords saved.');
+  }));
+});
+$('#push-on').addEventListener('click', () => scanAction(async () => {
+  if (!('PushManager' in window) || !('serviceWorker' in navigator)) throw new Error('This browser cannot show notifications.');
+  if (await Notification.requestPermission() !== 'granted') throw new Error('Notifications are blocked for this site in your settings.');
+  const key = Uint8Array.from(atob(scanData.pushKey.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+  const registration = await navigator.serviceWorker.ready;
+  const device = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  await post('/app/api/push', JSON.stringify(device));
+  scanProblem('This device will get the scan and reminder notifications.');
+}));
+// Opened from a notification.
+if (new URLSearchParams(location.search).has('scan')) {
+  history.replaceState(null, '', '/app/');
+  openScan();
+}
+
 const logUsage = (event) => navigator.sendBeacon('/app/api/usage', `${event} ${windowId}`);
 
 const duration = (seconds) => {
@@ -573,6 +709,13 @@ logUsage('open');
 const shared = new URLSearchParams(location.search);
 const sharedText = ['url', 'text', 'title'].map((k) => shared.get(k) || '').join(' ').match(/https?:\/\/\S+/)?.[0];
 load().then(() => {
+  // Opened from the daily reminder: show only the jobs with that status.
+  const wanted = shared.get('status');
+  if (wanted) {
+    history.replaceState(null, '', '/app/');
+    $('#status').value = wanted;
+    render();
+  }
   if (!sharedText) return;
   history.replaceState(null, '', '/app/');
   openAdd(sharedText);

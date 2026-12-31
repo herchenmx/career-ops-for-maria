@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { captureSlug } from '../../jd-capture.mjs';
+import { formatReportNumber, releaseReportNumbers, reserveReportNumbers } from '../../reserve-report-num.mjs';
 import { resolveTrackerPath } from '../../path-resolver.mjs';
 import { normalizeUrl } from '../../url-key.mjs';
 import { extractCellUrl } from '../../tracker-parse.mjs';
@@ -106,11 +107,59 @@ async function add(root, { url, company, role, status, text }) {
   const row = findByUrl(root, url);
   if (!row) throw new Duplicate();
 
-  if (text?.trim()) {
-    const hash = createHash('sha256').update(url).digest('hex').slice(0, 16);
-    const name = `${date}_${captureSlug(company) || 'company'}_${captureSlug(role) || 'role'}_${hash}.md`;
-    writeFileSync(path.join(root, 'jds', name), `# ${company} — ${role}\n\nURL: ${url}\n\n## Job description\n\n${text.trim()}\n`);
-    await editTracker(root, (t) => setCell(t, row['#'], 'JD', `local:jds/${name}`));
-  }
+  await saveDescription(root, row['#'], { date, url, company, role, text });
   return row['#'];
+}
+
+async function saveDescription(root, id, { date, url, company, role, text }) {
+  if (!text?.trim()) return;
+  const hash = createHash('sha256').update(url).digest('hex').slice(0, 16);
+  const name = `${date}_${captureSlug(company) || 'company'}_${captureSlug(role) || 'role'}_${hash}.md`;
+  writeFileSync(path.join(root, 'jds', name), `# ${company} — ${role}\n\nURL: ${url}\n\n## Job description\n\n${text.trim()}\n`);
+  await editTracker(root, (t) => setCell(t, id, 'JD', `local:jds/${name}`));
+}
+
+/** Add what a scan found, in one merge, then fetch each description. Returns how many rows were added. */
+export function addMatches(root, matches, describe) {
+  const result = queue.then(() => addAll(root, matches, describe));
+  queue = result.catch(() => {});
+  return result;
+}
+
+async function addAll(root, matches, describe) {
+  const seen = new Set();
+  const fresh = matches.filter((m) => {
+    const key = normalizeUrl(m.url);
+    if (!key || seen.has(key) || !oneLine(m.company) || !oneLine(m.role) || findByUrl(root, m.url)) return false;
+    return seen.add(key);
+  });
+  if (!fresh.length) return 0;
+  for (const dir of ['data', 'jds', 'reports', 'batch/tracker-additions']) mkdirSync(path.join(root, dir), { recursive: true });
+  await editTracker(root, (t) => withColumns(t));
+  const date = today();
+  const reportsDir = path.join(root, 'reports');
+  const reserved = [];
+  try {
+    for (const match of fresh) {
+      // Released with the very array returned: it carries the ownership token.
+      const slot = await reserveReportNumbers(1, { rootDir: root, reportsDir });
+      reserved.push(slot);
+      const num = formatReportNumber(slot[0]);
+      const fields = { num: Number(num), date, company: oneLine(match.company), role: oneLine(match.role), status: 'Speculative', score: 'N/A', pdf: '❌', report: '—', notes: '—', url: match.url };
+      writeFileSync(path.join(root, 'batch', 'tracker-additions', `${num}-${captureSlug(fields.company) || 'company'}.tsv`),
+        `${Object.keys(fields).join('\t')}\n${Object.values(fields).join('\t')}\n`);
+    }
+    await script(root, 'merge-tracker.mjs');
+  } finally {
+    for (const slot of reserved) await releaseReportNumbers(slot, { reportsDir }).catch(() => {});
+  }
+  let added = 0;
+  for (const match of fresh) {
+    const row = findByUrl(root, match.url);
+    if (!row) continue;
+    added++;
+    const text = await describe(match.url).catch(() => '');
+    await saveDescription(root, row['#'], { date, url: match.url, company: oneLine(match.company), role: oneLine(match.role), text });
+  }
+  return added;
 }

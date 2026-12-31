@@ -13,6 +13,10 @@ import { cvDocument } from './lib/cv-markdown.mjs';
 import { FILES, FileProblem, readUserFile, saveUserFile } from './lib/files.mjs';
 import { reportHtml } from './lib/report-html.mjs';
 import { usageStats } from './lib/usage.mjs';
+import { PortalProblem, addCompany, readPortals, setEnabled, setKeywords } from './lib/portals.mjs';
+import { createPush } from './lib/push.mjs';
+import { FREQUENCIES, createScanner } from './lib/scan.mjs';
+import { extractCellUrl } from '../tracker-parse.mjs';
 import { KINDS, ON_SCREEN_CSS, documentHtml, makePdf, pdfPath, readDocument, saveDraft, startWriting, writeDraft, writing } from './lib/documents.mjs';
 import { EvaluationError, blocker, evaluateJob, evaluations, startEvaluation } from './lib/evaluate.mjs';
 import { fetchJob, jobUrl } from './lib/fetch-job.mjs';
@@ -44,7 +48,9 @@ const body = (req, limit = 10_000) => new Promise((resolve, reject) => {
   req.on('error', reject);
 });
 
-export function createApp({ root, password, syncStatusFile, fetchPosting = fetchJob, evaluate = evaluateJob, write = writeDraft }) {
+export function createApp({ root, password, syncStatusFile, fetchPosting = fetchJob, evaluate = evaluateJob, write = writeDraft, scanOptions, checkBoard }) {
+  const push = createPush(root, password);
+  const scanner = createScanner(root, { notify: push.notify, ...scanOptions });
   const send = (res, status, type, content, extra = {}) => {
     res.writeHead(status, {
       'Content-Type': type.startsWith('image/') ? type : `${type}; charset=utf-8`,
@@ -229,6 +235,31 @@ export function createApp({ root, password, syncStatusFile, fetchPosting = fetch
         }
       }
     }
+    if (req.method === 'GET' && pathname === '/app/api/scan') {
+      let portals = { companies: [], keywords: { positive: [], negative: [] } };
+      let problem = '';
+      try { portals = readPortals(root); } catch (e) { problem = e instanceof PortalProblem ? e.message : 'portals.yml could not be read.'; }
+      const matches = readTracker(root).rows.filter((r) => r.Status === 'Speculative')
+        .map((r) => ({ id: r['#'], company: r.Company, role: r.Role, url: extractCellUrl(r.URL || '') }));
+      return json(res, { ...scanner.state(), frequencies: FREQUENCIES, pushKey: push.publicKey, ...portals, problem, matches });
+    }
+    if (req.method === 'POST' && /^\/app\/api\/(scan|push)(\/|$)/.test(pathname)) {
+      let sent;
+      try { sent = JSON.parse((await body(req, 100_000)) || '{}'); } catch { sent = null; }
+      if (!sent || typeof sent !== 'object') return json(res, { error: 'Unreadable request' }, 400);
+      try {
+        if (pathname === '/app/api/push') return push.subscribe(sent) ? json(res, {}) : json(res, { error: 'This device could not be registered.' }, 400);
+        if (pathname === '/app/api/scan/run') { scanner.start(); return json(res, {}, 202); }
+        if (pathname === '/app/api/scan/settings') return scanner.set(sent) ? json(res, {}) : json(res, { error: 'Unknown setting' }, 400);
+        if (pathname === '/app/api/scan/companies') { await addCompany(root, sent, checkBoard); return json(res, {}, 201); }
+        if (pathname === '/app/api/scan/companies/toggle') { setEnabled(root, String(sent.name), sent.enabled === true); return json(res, {}); }
+        if (pathname === '/app/api/scan/keywords') { setKeywords(root, sent); return json(res, {}); }
+      } catch (e) {
+        if (e instanceof PortalProblem) return json(res, { error: e.message }, 409);
+        throw e;
+      }
+      return json(res, { error: 'Not found' }, 404);
+    }
     if (req.method === 'GET' && pathname === '/app/api/usage') return json(res, usageStats(root));
     // When the app is opened and closed, to tune the hours the server is kept awake.
     if (req.method === 'POST' && pathname === '/app/api/usage') {
@@ -242,17 +273,24 @@ export function createApp({ root, password, syncStatusFile, fetchPosting = fetch
     return json(res, { error: 'Not found' }, 404);
   }
 
-  return http.createServer((req, res) => {
+  const server = http.createServer((req, res) => {
     handle(req, res).catch((e) => {
       console.error(`app: ${e.message}`);
       if (!res.headersSent) json(res, { error: 'Something went wrong' }, 500);
     });
   });
+  server.scanner = scanner;
+  return server;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { APP_PASSWORD, APP_PORT = '4318', SYNC_STATUS_FILE = '/tmp/sync-status' } = process.env;
   if (!APP_PASSWORD) { console.error('app: APP_PASSWORD must be set.'); process.exit(1); }
-  createApp({ root: getCareerOpsRoot(), password: APP_PASSWORD, syncStatusFile: SYNC_STATUS_FILE })
-    .listen(Number(APP_PORT), '127.0.0.1', () => console.log(`app listening on ${APP_PORT}`));
+  const server = createApp({ root: getCareerOpsRoot(), password: APP_PASSWORD, syncStatusFile: SYNC_STATUS_FILE });
+  server.listen(Number(APP_PORT), '127.0.0.1', () => console.log(`app listening on ${APP_PORT}`));
+  // Automatic scans run only while the server is awake; a missed one runs on the next tick.
+  setInterval(() => {
+    server.scanner.tick();
+    server.scanner.remind().catch((e) => console.error(`app: reminder failed: ${e.message}`));
+  }, 60_000);
 }
