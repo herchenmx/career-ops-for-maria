@@ -3,6 +3,22 @@
 set -uo pipefail
 CODE="$(cd "$(dirname "$0")/.." && pwd)"
 : "${APP_PASSWORD:?set APP_PASSWORD}"
+
+# A test copy (APP_TEST_MODE=1): only the job tracker app, on made-up data. It never
+# downloads, links or saves the private repo, even if a token is set.
+if [ "${APP_TEST_MODE:-}" = 1 ]; then
+  unset TRACKER_TOKEN
+  TEST_DATA="$HOME/test-data"
+  node "$CODE/deploy/test-data.mjs" "$TEST_DATA" || exit 1
+  export SYNC_STATUS_FILE="${SYNC_STATUS_FILE:-/tmp/sync-status}"
+  echo "Test copy: made-up data, reset when the server restarts." > "$SYNC_STATUS_FILE"
+  CAREER_OPS_ROOT="$TEST_DATA" node "$CODE/app/server.mjs" & APP=$!
+  node "$CODE/deploy/gate.mjs" & GATE=$!
+  trap 'kill $APP $GATE 2>/dev/null; exit 0' TERM INT
+  wait -n $APP $GATE
+  kill $APP $GATE 2>/dev/null
+  exit 1
+fi
 export PERSONAL_DATA_DIR="${PERSONAL_DATA_DIR:-$HOME/career-ops-tracker}"
 TRACKER_URL="${TRACKER_URL:-https://github.com/${TRACKER_REPO:-herchenmx/career-ops-tracker}.git}"
 

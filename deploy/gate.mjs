@@ -38,8 +38,10 @@ const WARN_JS = `(async function check(){
 const PING_EVERY = 12.5 * 60 * 1000;
 const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const inPingHours = () => clock.format(new Date()) >= '08:30';
-const { RENDER_EXTERNAL_URL } = process.env;
-if (RENDER_EXTERNAL_URL) {
+const { RENDER_EXTERNAL_URL, APP_TEST_MODE } = process.env;
+const testCopy = APP_TEST_MODE === '1';
+// A test copy is left to sleep, so it uses little of the free monthly hours.
+if (RENDER_EXTERNAL_URL && !testCopy) {
   setInterval(async () => {
     if (!inPingHours()) return;
     try {
@@ -53,6 +55,8 @@ if (RENDER_EXTERNAL_URL) {
 
 http.createServer((req, res) => {
   if (req.url === '/healthz') return res.end('ok');
+  // A test copy has only the app.
+  if (testCopy && req.url === '/') { res.writeHead(303, { Location: '/app/' }); return res.end(); }
   // The job tracker app (app/) has its own sign-in page and checks it itself.
   if (/^\/app($|[/?])/.test(req.url)) {
     const app = http.request({ host: '127.0.0.1', port: APP_PORT, method: req.method, path: req.url, headers: req.headers }, (r) => {

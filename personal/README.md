@@ -28,6 +28,11 @@ Saves are pushed to the private repo within seconds; it is pulled every minute.
 
 Settings saved on the web UI's config page stay on the server only and are lost on restart.
 
+## Try a branch on a phone
+Create a second Render web service from that branch (Docker, `deploy/Dockerfile`, free plan) with
+only `APP_TEST_MODE=1` and its own `APP_PASSWORD`. It serves the job tracker app on made-up data,
+never touches the private repo and does not keep itself awake. Delete it afterwards.
+
 ## Change something
 Use a Claude Code cloud session with both this repository and the private one attached.
 
