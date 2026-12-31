@@ -1,0 +1,15 @@
+{
+  "name": "career-ops-app",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@iconify-json/eva": "^1.2.3",
+    "@iconify-json/ic": "^1.2.4",
+    "@iconify-json/tabler": "^1.2.54",
+    "@iconify/utils": "^3.1.8",
+    "markdown-it": "^15.2.1",
+    "markdown-it-deflist": "^4.0.0",
+    "sanitize-html": "^2.19.0",
+    "web-push": "^3.6.7"
+  }
+}

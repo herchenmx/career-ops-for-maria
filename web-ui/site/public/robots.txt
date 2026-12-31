@@ -1,4 +1,0 @@
-User-agent: *
-Allow: /
-
-Sitemap: https://cvstart.org/sitemap-index.xml

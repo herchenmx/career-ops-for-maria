@@ -1,0 +1,14 @@
+{
+  "name": "Jobs",
+  "short_name": "Jobs",
+  "start_url": "/app/",
+  "scope": "/app/",
+  "display": "standalone",
+  "share_target": { "action": "/app/", "method": "GET", "params": { "title": "title", "text": "text", "url": "url" } },
+  "background_color": "#f5f7fa",
+  "theme_color": "#1f4e79",
+  "icons": [
+    { "src": "/app/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

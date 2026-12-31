@@ -15,7 +15,7 @@ services:
         - personal/README.md
         - .github/**
         - tests/**
-        - web-ui/tests/**
+        - app/tests/**
     healthCheckPath: /healthz
     envVars:
       - key: APP_PASSWORD
@@ -23,6 +23,8 @@ services:
       - key: TRACKER_TOKEN
         sync: false
       - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: BRIGHTDATA_API_KEY
         sync: false
       - key: ANTHROPIC_MODEL
         value: claude-sonnet-5-5
