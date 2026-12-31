@@ -1,5 +1,5 @@
 // Adding a job: paste a link, check what was fetched, choose a status, save.
-import { APPLIED_STATUS, DOCS } from '../shared.js';
+import { APPLIED_STATUS, DOCS, WRITING_STATUSES } from '../shared.js';
 import { post } from './api.js';
 import { $, busy, problem } from './dom.js';
 import { writeDocument } from './editor.js';
@@ -11,9 +11,9 @@ const linkForm = $('#add-link');
 const jobForm = $('#add-job');
 let pendingUrl = '';
 
-// A CV or letter is not offered for a job already applied to.
+// A CV or letter is only offered for a job not yet applied to.
 function offerDocuments() {
-  const tooLate = jobForm.status.value === APPLIED_STATUS;
+  const tooLate = !WRITING_STATUSES.includes(jobForm.status.value);
   for (const kind of Object.keys(DOCS)) {
     const box = jobForm.elements.namedItem(kind);
     box.closest('label').hidden = tooLate;

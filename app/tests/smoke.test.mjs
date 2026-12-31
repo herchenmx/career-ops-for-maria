@@ -98,7 +98,11 @@ test('laptop: add a job, change it, and open every screen', async () => {
   await page.getByRole('button', { name: 'Run evaluation' }).click();
   await until(() => { try { return readFileSync(path.join(root, 'data', 'evaluated'), 'utf8') === 'yes'; } catch { return false; } });
 
-  await row.getByRole('button', { name: 'Create' }).first().click();
+  // A CV or letter is offered only before applying.
+  const create = row.getByRole('button', { name: 'Create' });
+  assert.equal(await create.count(), 0); // Interview
+  await row.locator('select').selectOption('Evaluated');
+  await create.first().click();
   await page.getByRole('button', { name: 'Write it' }).click();
   await until(() => { try { return readFileSync(path.join(root, 'data', 'written'), 'utf8') === 'yes'; } catch { return false; } });
   await page.click('#editor button[aria-label=Close]');

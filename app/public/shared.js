@@ -9,6 +9,8 @@ export const NEW_STATUS = 'Speculative';
 export const INTERESTED_STATUS = 'Evaluated';
 export const UNFIT_STATUS = 'SKIP';
 export const APPLIED_STATUS = 'Applied';
+// A CV or letter can only be written before applying.
+export const WRITING_STATUSES = [NEW_STATUS, INTERESTED_STATUS];
 export const STATUS_NAMES = { [NEW_STATUS]: 'New', [INTERESTED_STATUS]: 'Interested', [UNFIT_STATUS]: 'Unfit' };
 
 /** The documents written for a job, and the tracker column that links each. */
