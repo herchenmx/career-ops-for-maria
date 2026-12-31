@@ -283,6 +283,13 @@ export function createApp({ root, password, syncStatusFile, fetchPosting = fetch
   return server;
 }
 
+/** The timer's work. An error here is logged, never allowed to stop the server. */
+export async function everyMinute(scanner) {
+  for (const [name, work] of [['scan', () => scanner.tick()], ['reminder', () => scanner.remind()]]) {
+    try { await work(); } catch (e) { console.error(`app: ${name} failed: ${e.message}`); }
+  }
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { APP_PASSWORD, APP_PORT = '4318', SYNC_STATUS_FILE = '/tmp/sync-status' } = process.env;
   if (!APP_PASSWORD) { console.error('app: APP_PASSWORD must be set.'); process.exit(1); }
@@ -290,7 +297,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   server.listen(Number(APP_PORT), '127.0.0.1', () => console.log(`app listening on ${APP_PORT}`));
   // Automatic scans run only while the server is awake; a missed one runs on the next tick.
   setInterval(() => {
-    server.scanner.tick();
-    server.scanner.remind().catch((e) => console.error(`app: reminder failed: ${e.message}`));
+    everyMinute(server.scanner);
   }, 60_000);
 }

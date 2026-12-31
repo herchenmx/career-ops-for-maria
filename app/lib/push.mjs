@@ -1,9 +1,9 @@
 // Web push to the devices that asked for it. The signing keys are worked out from
 // the app password, so no further secret has to be set or stored.
 import { createECDH, scryptSync } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import webpush from 'web-push';
+import { readJson, writeJson } from './state.mjs';
 
 export function createPush(root, password, send = webpush.sendNotification.bind(webpush)) {
   const ecdh = createECDH('prime256v1');
@@ -12,11 +12,8 @@ export function createPush(root, password, send = webpush.sendNotification.bind(
   const publicKey = ecdh.getPublicKey('base64url');
   const vapidDetails = { subject: process.env.RENDER_EXTERNAL_URL || 'https://example.com', publicKey, privateKey: secret.toString('base64url') };
   const file = path.join(root, 'data', 'app-push.json');
-  const list = () => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : []);
-  const save = (devices) => {
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, `${JSON.stringify(devices, null, 1)}\n`);
-  };
+  const list = () => readJson(file, [], Array.isArray);
+  const save = (devices) => writeJson(file, devices);
   return {
     publicKey,
     subscribe(device) {

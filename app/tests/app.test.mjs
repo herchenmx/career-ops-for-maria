@@ -16,7 +16,7 @@ import { createPush } from '../lib/push.mjs';
 import { addMatches } from '../lib/add-job.mjs';
 import { createScanner } from '../lib/scan.mjs';
 import { readRowDocument, readTracker } from '../lib/tracker.mjs';
-import { createApp } from '../server.mjs';
+import { createApp, everyMinute } from '../server.mjs';
 import { issueToken, signedIn } from '../lib/auth.mjs';
 import { fetchJob, jobUrl } from '../lib/fetch-job.mjs';
 
@@ -416,4 +416,18 @@ test('the 4pm reminder goes out once a day, only when there are new jobs', async
   time += 86_400_000;
   await scanner.remind();
   assert.equal(sent.length, 2);
+});
+
+test('damaged state files are set aside instead of stopping the server', async () => {
+  const data = makeRoot();
+  for (const name of ['app-scan.json', 'app-push.json']) writeFileSync(path.join(data, 'data', name), '<<<<<<< conflict');
+  const push = createPush(data, 'a password', async () => {});
+  const scanner = createScanner(data, { scan: async () => '', notify: push.notify });
+  await everyMinute(scanner);
+  await scanner.start();
+  assert.equal(scanner.state().result, '0 new jobs.');
+  assert.ok(readdirSync(path.join(data, 'data')).includes('app-scan.json.damaged'));
+  assert.ok(readdirSync(path.join(data, 'data')).includes('app-push.json.damaged'));
+  // Even a timer step that throws is only logged.
+  await everyMinute({ tick: () => { throw new Error('boom'); }, remind: async () => { throw new Error('boom'); } });
 });

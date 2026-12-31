@@ -1,7 +1,7 @@
 // Scanning from the app: career-ops' scan.mjs finds the postings, and each new
 // match is added to the tracker as Speculative, which the app shows as "New".
 import { execFile } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -9,6 +9,7 @@ import { fetchJdViaKnownApi } from '../../browser-extract.mjs';
 import { fetchJdFromPage } from '../../lib/jd-page-fetch.mjs';
 import { parseScanHistoryLine } from '../../lib/scan-history-columns.mjs';
 import { addMatches } from './add-job.mjs';
+import { readJson, writeJson } from './state.mjs';
 import { readTracker } from './tracker.mjs';
 
 const CODE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -35,11 +36,8 @@ export const REMINDER_HOUR = 16;
 
 export function createScanner(root, { scan = runScanner, describe = description, notify = async () => {}, now = Date.now } = {}) {
   const file = path.join(root, 'data', 'app-scan.json');
-  const state = () => ({ enabled: false, everyHours: 24, remind: true, reminded: null, lastRun: null, result: '', pending: [], ...(existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}) });
-  const update = (changes) => {
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, `${JSON.stringify({ ...state(), ...changes }, null, 1)}\n`);
-  };
+  const state = () => ({ enabled: false, everyHours: 24, remind: true, reminded: null, lastRun: null, result: '', pending: [], ...readJson(file, {}) });
+  const update = (changes) => writeJson(file, { ...state(), ...changes });
   let running = null;
 
   async function once() {
@@ -84,7 +82,9 @@ export function createScanner(root, { scan = runScanner, describe = description,
     },
     /** Start a scan unless one is running; resolves when it has finished. */
     start() {
-      running ??= once().finally(() => { running = null; });
+      running ??= once()
+        .catch((e) => console.error(`app: scan failed: ${e.message}`)) // never left unhandled
+        .finally(() => { running = null; });
       return running;
     },
     /** Run one if automatic scanning is on and the last is old enough. */
