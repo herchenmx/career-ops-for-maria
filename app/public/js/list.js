@@ -32,7 +32,7 @@ function headings() {
     if (!SORTABLE.includes(column)) return el('th', {}, column);
     const current = sort.column === column;
     const th = el('th', {}, el('button', { type: 'button', className: 'sort', onclick: () => sortBy(column, current ? !sort.down : column === 'Date') },
-      current ? `${column} ${sort.down ? '↓' : '↑'}` : column));
+      `${column} ${current ? (sort.down ? '↓' : '↑') : '↕'}`));
     if (current) th.setAttribute('aria-sort', sort.down ? 'descending' : 'ascending');
     return th;
   }));
