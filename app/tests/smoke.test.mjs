@@ -142,6 +142,9 @@ test('phone: the list opens a job sheet', async () => {
   await page.locator('#cards button').first().click();
   await page.locator('#job .job-role', { hasText: 'Product Manager' }).waitFor();
   await page.locator('#job .job-description', { hasText: 'Build made-up things.' }).waitFor();
+  await page.locator('#job').getByRole('link', { name: 'Open job posting' }).waitFor();
+  await page.locator('#job').getByRole('button', { name: /^Score/ }).click();
+  await page.locator('#doc h2', { hasText: 'Evaluation' }).waitFor();
   assert.deepEqual(errors, []);
   await context.close();
 });

@@ -45,6 +45,18 @@ export function statusSelect(row) {
   return select;
 }
 
+const OPEN_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>';
+
+/** The job posting's address in a URL cell, if it has one. */
+export const postingOf = (value) => String(value || '').match(/https?:\/\/[^\s)|]+/)?.[0];
+
+/** A link to the posting, shown as an icon. */
+export function postingLink(href) {
+  const link = el('a', { className: 'posting', href, target: '_blank', rel: 'noopener noreferrer', title: 'Open job posting', ariaLabel: 'Open job posting' });
+  link.innerHTML = OPEN_ICON;
+  return link;
+}
+
 // Markdown links become real links; only http(s) targets are clickable.
 export function richText(value) {
   const out = [];

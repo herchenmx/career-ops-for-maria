@@ -2,6 +2,7 @@
 import { FREQUENCIES, INTERESTED_STATUS, UNFIT_STATUS } from '../shared.js';
 import { get, jobPath, post } from './api.js';
 import { $, busy, el, problem } from './dom.js';
+import { postingLink } from './rows.js';
 import { load } from './store.js';
 
 const dialog = $('#scan');
@@ -26,9 +27,9 @@ function matchItem(match) {
     load().catch(() => {});
   });
   return el('li', {},
-    el('div', {}, el('strong', {}, match.company), el('div', {}, match.role),
-      match.url ? el('a', { href: match.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open posting') : ''),
+    el('div', {}, el('strong', {}, match.company), el('div', {}, match.role)),
     el('div', { className: 'choices' },
+      match.url ? postingLink(match.url) : '',
       el('button', { type: 'button', onclick: decide(INTERESTED_STATUS) }, 'Interested'),
       el('button', { type: 'button', onclick: decide(UNFIT_STATUS) }, 'Unfit')));
 }

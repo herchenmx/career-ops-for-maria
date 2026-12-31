@@ -4,19 +4,21 @@ import { $, button, el } from './dom.js';
 import { openEditor } from './editor.js';
 import { showJob } from './job.js';
 import { editNotes } from './notes.js';
-import { blank, evaluating, has, hasDescription, hasReport, isWriting, richText, shownColumns, statusName, statusOption, statusSelect, tone } from './rows.js';
+import { blank, evaluating, has, hasDescription, hasReport, isWriting, postingLink, postingOf, richText, shownColumns, statusName, statusOption, statusSelect, tone } from './rows.js';
 import { data, onChange } from './store.js';
 import { offerEvaluation, showDocument } from './viewer.js';
 
 // Phone: the list shows what tells jobs apart. Everything else is one tap away.
 function card(row) {
-  const meta = [has(row, 'Score') ? row.Score : '', has(row, 'Notes') ? row.Notes : ''].filter(Boolean);
+  const meta = has(row, 'Notes') ? row.Notes : '';
   return el('li', {}, el('button', { type: 'button', onclick: () => showJob(row) },
     el('span', { className: 'top' },
       el('strong', {}, row.Company),
-      el('span', { className: `pill ${tone(row.Status)}` }, statusName(row.Status))),
+      el('span', { className: 'marks' },
+        el('span', { className: 'score', title: 'Score' }, row.Score || '—'),
+        el('span', { className: `pill ${tone(row.Status)}` }, statusName(row.Status)))),
     el('span', { className: 'role' }, row.Role),
-    el('span', { className: 'meta' }, meta.join(' · '))));
+    el('span', { className: 'meta' }, meta)));
 }
 
 function cell(row, column) {
@@ -31,6 +33,7 @@ function cell(row, column) {
     const [kind] = doc;
     return [button(isWriting(row, kind) ? '…' : value.includes('output/') ? 'PDF' : 'Create', () => openEditor(row, kind))];
   }
+  if (column === 'URL' && postingOf(value)) return [postingLink(postingOf(value))];
   if (column === 'Status') return [statusSelect(row)];
   if (column === 'Notes') {
     return [...(blank(value) ? [] : [...richText(value), ' ']), button(blank(value) ? 'Add' : 'Edit', () => editNotes(row))];
