@@ -1,15 +1,11 @@
 // The companies and keywords career-ops' scanner reads from portals.yml.
 // Edited line by line so the file's comments survive.
-import { execFile } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { promisify } from 'node:util';
+import { pathToFileURL } from 'node:url';
 import { loadYaml } from '../../lib/yaml-document.mjs';
 import { writeFileAtomic } from '../../tracker-utils.mjs';
-
-const CODE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const run = promisify(execFile);
+import { CODE, runScript } from './core.mjs';
 
 export class PortalProblem extends Error {}
 
@@ -83,9 +79,7 @@ async function supported(entry) {
 }
 
 // The scanner itself, saving nothing: it fails when the board cannot be read.
-const tryBoard = (root, name) => run(process.execPath, [path.join(CODE, 'scan.mjs'), '--company', name, '--dry-run', '--quiet'], {
-  env: { ...process.env, CAREER_OPS_ROOT: root }, timeout: 90_000, maxBuffer: 10_000_000,
-});
+const tryBoard = (root, name) => runScript(root, 'scan.mjs', ['--company', name, '--dry-run', '--quiet'], { timeout: 90_000, maxBuffer: 10_000_000 });
 
 export async function addCompany(root, { name, url }, check = tryBoard) {
   name = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 100);

@@ -1,24 +1,19 @@
 // Scanning from the app: career-ops' scan.mjs finds the postings, and each new
 // match is added to the tracker as Speculative, which the app shows as "New".
-import { execFile } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
 import { fetchJdViaKnownApi } from '../../browser-extract.mjs';
 import { fetchJdFromPage } from '../../lib/jd-page-fetch.mjs';
 import { parseScanHistoryLine } from '../../lib/scan-history-columns.mjs';
+import { FREQUENCIES, NEW_STATUS } from '../public/shared.js';
 import { addMatches } from './add-job.mjs';
+import { localTime, runScript } from './core.mjs';
 import { readJson, writeJson } from './state.mjs';
 import { readTracker } from './tracker.mjs';
 
-const CODE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const run = promisify(execFile);
-export const FREQUENCIES = [6, 12, 24, 48, 168]; // hours
+const HOURS = Object.keys(FREQUENCIES).map(Number);
 
-const runScanner = async (root) => (await run(process.execPath, [path.join(CODE, 'scan.mjs'), '--quiet'], {
-  env: { ...process.env, CAREER_OPS_ROOT: root }, timeout: 20 * 60_000, maxBuffer: 50_000_000,
-})).stdout;
+const runScanner = async (root) => (await runScript(root, 'scan.mjs', ['--quiet'], { timeout: 20 * 60_000, maxBuffer: 50_000_000 })).stdout;
 
 const description = async (url) => ((await fetchJdViaKnownApi(url, 20_000, 20_000))
   ?? (await fetchJdFromPage(url, 20_000, 20_000, { visibleFallback: true })))?.text || '';
@@ -30,9 +25,7 @@ function found(root) {
     .filter((r) => r.status === 'added' && /^https?:\/\//.test(r.url));
 }
 
-// The time and date in Germany, for the daily reminder.
-const berlin = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' });
-export const REMINDER_HOUR = 16;
+const REMINDER_HOUR = 16;
 
 export function createScanner(root, { scan = runScanner, describe = description, notify = async () => {}, now = Date.now } = {}) {
   const file = path.join(root, 'data', 'app-scan.json');
@@ -65,20 +58,19 @@ export function createScanner(root, { scan = runScanner, describe = description,
   return {
     state: () => ({ ...state(), pending: undefined, running: Boolean(running) }),
     set({ enabled, everyHours, remind = state().remind }) {
-      if (typeof enabled !== 'boolean' || typeof remind !== 'boolean' || !FREQUENCIES.includes(everyHours)) return false;
+      if (typeof enabled !== 'boolean' || typeof remind !== 'boolean' || !HOURS.includes(everyHours)) return false;
       update({ enabled, everyHours, remind });
       return true;
     },
     /** Once a day from 4pm, while there are new jobs to go through. */
     async remind() {
       const { remind, reminded } = state();
-      const part = Object.fromEntries(berlin.formatToParts(now()).map((p) => [p.type, p.value]));
-      const today = `${part.year}-${part.month}-${part.day}`;
-      if (!remind || reminded === today || Number(part.hour) < REMINDER_HOUR) return;
-      const count = readTracker(root).rows.filter((r) => r.Status === 'Speculative').length;
+      const { day: today, hour } = localTime(now());
+      if (!remind || reminded === today || hour < REMINDER_HOUR) return;
+      const count = readTracker(root).rows.filter((r) => r.Status === NEW_STATUS).length;
       if (!count) return;
       update({ reminded: today });
-      await notify({ title: 'New jobs to go through', body: `${count} waiting.`, url: '/app/?status=Speculative' });
+      await notify({ title: 'New jobs to go through', body: `${count} waiting.`, url: `/app/?status=${NEW_STATUS}` });
     },
     /** Start a scan unless one is running; resolves when it has finished. */
     start() {

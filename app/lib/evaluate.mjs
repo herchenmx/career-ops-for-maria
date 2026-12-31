@@ -1,8 +1,7 @@
 // Evaluate a saved job with Claude, using career-ops' own rubric files and
 // helpers, then save the report and fill in the row's Score and Report cells.
-import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { captureSlug } from '../../jd-capture.mjs';
 import { assembleEvalModeText, resolveEvalModeFiles } from '../../lib/eval-mode-files.mjs';
 import { NO_INVENTED_PAY_RULE, normalizeEvaluationText } from '../../lib/eval-evidence.mjs';
@@ -15,24 +14,17 @@ import { outputLanguageInstruction, parseModesDir, parseOutputLanguage } from '.
 import { formatReportNumber, releaseReportNumbers, reserveReportNumbers } from '../../reserve-report-num.mjs';
 import { normalizeReportLink } from '../../tracker-links.mjs';
 import { extractCellUrl } from '../../tracker-parse.mjs';
-import { editTracker, setCell } from './add-job.mjs';
-import { readRowDocument, readTracker } from './tracker.mjs';
-
-const CODE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const MAX_TOKENS = 32_000;
-
-const read = (file) => (existsSync(file) ? readFileSync(file, 'utf8').trim() : '');
-const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
-
-/** A problem worth showing to the person as it is. */
-export class EvaluationError extends Error {}
+import { descriptionOf } from '../public/shared.js';
+import { askClaude, EvaluationError } from './claude.mjs';
+import { CODE, readText, today } from './core.mjs';
+import { editTracker, findRow, readRowDocument, setCell } from './tracker.mjs';
 
 export function systemPrompt(root) {
-  const user = (name) => read(path.join(root, name));
+  const user = (name) => readText(path.join(root, name));
   const cv = user('cv.md');
   if (!cv) throw new EvaluationError('cv.md is missing, so there is nothing to compare the job with.');
   const profile = user('config/profile.yml');
-  const modes = assembleEvalModeText(resolveEvalModeFiles(CODE, parseModesDir(profile)), (rel) => read(path.join(CODE, rel)));
+  const modes = assembleEvalModeText(resolveEvalModeFiles(CODE, parseModesDir(profile)), (rel) => readText(path.join(CODE, rel)));
   const parts = [
     ['EVALUATION RULES', modes.sharedContent],
     ['EVALUATION METHOD', modes.evaluationContent],
@@ -62,50 +54,6 @@ LEGITIMACY: <High Confidence | Proceed with Caution | Suspicious>
 ---END_SUMMARY---`;
 }
 
-/** Claude's answer, streamed because a full report takes minutes. Never a partial one. */
-export async function askClaude(system, content, { fetch = globalThis.fetch, env = process.env, maxTokens = MAX_TOKENS } = {}) {
-  if (!env.ANTHROPIC_API_KEY) throw new EvaluationError('ANTHROPIC_API_KEY is not set on the server.');
-  const model = env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    signal: AbortSignal.timeout(15 * 60_000),
-    headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model,
-      max_tokens: maxTokens,
-      stream: true,
-      ...(model === 'claude-sonnet-5-5' ? { thinking: { type: 'between_tools' } } : {}),
-      system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
-      messages: [{ role: 'user', content }],
-    }),
-  });
-  if (!res.ok) {
-    const detail = await res.json().then((b) => b.error?.message, () => '');
-    throw new EvaluationError(`Claude answered with an error (${res.status}). ${detail || ''}`.trim());
-  }
-  let text = '';
-  let stop = null;
-  let finished = false;
-  let buffer = '';
-  const decoder = new TextDecoder();
-  for await (const chunk of res.body) {
-    buffer += decoder.decode(chunk, { stream: true });
-    const lines = buffer.split('\n');
-    buffer = lines.pop();
-    for (const line of lines) {
-      if (!line.startsWith('data:')) continue;
-      const event = JSON.parse(line.slice(5));
-      if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') text += event.delta.text;
-      if (event.type === 'message_delta') stop = event.delta.stop_reason;
-      if (event.type === 'message_stop') finished = true;
-      if (event.type === 'error') throw new EvaluationError(`Claude stopped with an error: ${event.error?.message || 'unknown'}`);
-    }
-  }
-  if (stop === 'max_tokens') throw new EvaluationError('The answer was cut off because it got too long. Nothing was saved.');
-  if (!finished || stop !== 'end_turn' || !text.trim()) throw new EvaluationError('Claude’s answer was empty or incomplete. Nothing was saved.');
-  return { text: text.trim(), model };
-}
-
 /** Remove a job description the model copied in despite being told not to. */
 export function withoutDescription(report) {
   let body = report;
@@ -116,8 +64,6 @@ export function withoutDescription(report) {
   }
   return body.trim();
 }
-
-const findRow = (root, id) => readTracker(root).rows.find((r) => r['#'] === String(id));
 
 /** Why this row cannot be evaluated, or '' if it can. */
 export function blocker(root, id) {
@@ -133,7 +79,7 @@ export async function evaluateJob(root, id, deps) {
   if (why) throw new EvaluationError(why);
   const row = findRow(root, id);
   const url = String(row.URL || '').includes('http') ? extractCellUrl(row.URL) : '';
-  const saved = readRowDocument(root, id, 'jd').split(/^## Job description[ \t]*$/im).at(-1).trim();
+  const saved = descriptionOf(readRowDocument(root, id, 'jd'));
   const posting = guardPosting(saved);
   const content = `Company: ${row.Company}\nRole: ${row.Role}\nAddress: ${url || 'unknown'}\n\n${posting.blockG}${untrustedInput(posting.clean)}`;
   const answer = await askClaude(systemPrompt(root), content, deps);
