@@ -85,14 +85,7 @@
     </div>
     <form id="edit-form">
       <div class="toolbar">
-        <label>Language <select name="language">
-          <option value="">Same as job description</option>
-          <option value="en">English</option>
-          <option value="de">German</option>
-          <option value="fr">French</option>
-          <option value="es">Spanish</option>
-          <option value="it">Italian</option>
-        </select></label>
+        <label>Language <select name="language"></select></label>
         <button type="button" id="write">Write it</button>
         <a id="open-pdf" class="cell" target="_blank" rel="noopener" hidden>Open PDF</a>
       </div>
@@ -178,6 +171,6 @@
     </div>
     <div class="doc-body"></div>
   </dialog>
-  <script src="/app/app.js"></script>
+  <script type="module" src="/app/app.js"></script>
 </body>
 </html>
