@@ -16,6 +16,7 @@ import { createPush } from './lib/push.mjs';
 import { documentRoutes } from './lib/routes/documents.mjs';
 import { fileRoutes } from './lib/routes/files.mjs';
 import { jobRoutes } from './lib/routes/jobs.mjs';
+import { linkedinRoutes } from './lib/routes/linkedin.mjs';
 import { scanRoutes } from './lib/routes/scan.mjs';
 import { usageRoutes } from './lib/routes/usage.mjs';
 import { createScanner } from './lib/scan.mjs';
@@ -40,11 +41,11 @@ const PRIVATE_FILES = {
   ...Object.fromEntries(readdirSync(path.join(PUBLIC, 'js')).map((name) => [`/app/js/${name}`, [`js/${name}`, 'text/javascript']])),
 };
 
-export function createApp({ root, password, syncStatusFile, fetchPosting = fetchJob, evaluate = evaluateJob, write = writeDraft, scanOptions, checkBoard }) {
+export function createApp({ root, password, syncStatusFile, fetchPosting = fetchJob, evaluate = evaluateJob, write = writeDraft, scanOptions, checkBoard, linkedin = {} }) {
   const push = createPush(root, password);
   const scanner = createScanner(root, { notify: push.notify, ...scanOptions });
-  const context = { root, syncStatusFile, fetchPosting, evaluate, write, push, scanner, checkBoard };
-  const routes = [jobRoutes, documentRoutes, fileRoutes, scanRoutes, usageRoutes].flatMap((make) => make(context));
+  const context = { root, syncStatusFile, fetchPosting, evaluate, write, push, scanner, checkBoard, linkedin };
+  const routes = [jobRoutes, documentRoutes, fileRoutes, scanRoutes, usageRoutes, linkedinRoutes].flatMap((make) => make(context));
   const asset = (name) => readFileSync(path.join(PUBLIC, name));
 
   async function signIn(req, res) {
@@ -102,7 +103,8 @@ export async function everyMinute(scanner) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { APP_PASSWORD, APP_PORT = '4318', SYNC_STATUS_FILE = '/tmp/sync-status' } = process.env;
   if (!APP_PASSWORD) { console.error('app: APP_PASSWORD must be set.'); process.exit(1); }
-  const server = createApp({ root: getCareerOpsRoot(), password: APP_PASSWORD, syncStatusFile: SYNC_STATUS_FILE });
+  const linkedin = { clientId: process.env.LINKEDIN_CLIENT_ID, clientSecret: process.env.LINKEDIN_CLIENT_SECRET, baseUrl: process.env.RENDER_EXTERNAL_URL };
+  const server = createApp({ root: getCareerOpsRoot(), password: APP_PASSWORD, syncStatusFile: SYNC_STATUS_FILE, linkedin });
   server.listen(Number(APP_PORT), '127.0.0.1', () => console.log(`app listening on ${APP_PORT}`));
   // Automatic scans run only while the server is awake; a missed one runs on the next tick.
   // A test copy does nothing by itself: no scans, no reminders.
