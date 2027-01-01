@@ -39,7 +39,7 @@
     </table>
     <p id="empty" hidden></p>
   </main>
-  <footer><button type="button" id="usage-open">Usage</button> <a href="/app/linkedin/connect">Connect LinkedIn</a></footer>
+  <footer><button type="button" id="usage-open">Usage</button> <button type="button" id="linkedin-open">Import from LinkedIn</button> <a href="/app/linkedin/connect">Connect LinkedIn</a></footer>
   <dialog id="job" tabindex="-1">
     <div class="doc-head">
       <div class="job-title"><h2></h2><p class="job-role"></p></div>
@@ -181,6 +181,27 @@
       <p><button type="button" id="mail-check">Check now</button></p>
       <p id="mail-empty" hidden></p>
       <ul id="mail-list"></ul>
+    </div>
+  </dialog>
+  <dialog id="linkedin" class="wide" tabindex="-1">
+    <div class="doc-head">
+      <h2>Import from LinkedIn</h2>
+      <form method="dialog"><button aria-label="Close">✕</button></form>
+    </div>
+    <div class="scan-body">
+      <form id="linkedin-fetch">
+        <label>Jobs since <input type="date" id="linkedin-since" required></label>
+        <button class="primary">Fetch from LinkedIn</button>
+      </form>
+      <p class="problem" role="status" hidden></p>
+      <div id="linkedin-result" hidden>
+        <p id="linkedin-note"></p>
+        <h3 id="linkedin-fresh-title"></h3>
+        <ul id="linkedin-fresh" class="picks"></ul>
+        <h3 id="linkedin-possible-title"></h3>
+        <ul id="linkedin-possible" class="picks"></ul>
+        <button type="button" id="linkedin-add" class="primary">Add</button>
+      </div>
     </div>
   </dialog>
   <dialog id="doc">

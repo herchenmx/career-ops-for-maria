@@ -17,6 +17,7 @@ import { documentRoutes } from './lib/routes/documents.mjs';
 import { fileRoutes } from './lib/routes/files.mjs';
 import { jobRoutes } from './lib/routes/jobs.mjs';
 import { linkedinRoutes } from './lib/routes/linkedin.mjs';
+import { linkedinJobRoutes } from './lib/routes/linkedin-jobs.mjs';
 import { createMail } from './lib/mail.mjs';
 import { mailRoutes } from './lib/routes/mail.mjs';
 import { scanRoutes } from './lib/routes/scan.mjs';
@@ -48,7 +49,7 @@ export function createApp({ root, password, syncStatusFile, fetchPosting = fetch
   const scanner = createScanner(root, { notify: push.notify, ...scanOptions });
   const mail = createMail(root, mailbox);
   const context = { root, syncStatusFile, fetchPosting, evaluate, write, push, scanner, checkBoard, linkedin, mail };
-  const routes = [jobRoutes, documentRoutes, fileRoutes, scanRoutes, usageRoutes, linkedinRoutes, mailRoutes].flatMap((make) => make(context));
+  const routes = [jobRoutes, documentRoutes, fileRoutes, scanRoutes, usageRoutes, linkedinRoutes, linkedinJobRoutes, mailRoutes].flatMap((make) => make(context));
   const asset = (name) => readFileSync(path.join(PUBLIC, name));
 
   async function signIn(req, res) {
@@ -107,8 +108,8 @@ export async function everyMinute(scanner) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { APP_PASSWORD, APP_PORT = '4318', SYNC_STATUS_FILE = '/tmp/sync-status' } = process.env;
   if (!APP_PASSWORD) { console.error('app: APP_PASSWORD must be set.'); process.exit(1); }
-  const linkedin = { clientId: process.env.LINKEDIN_CLIENT_ID, clientSecret: process.env.LINKEDIN_CLIENT_SECRET, baseUrl: process.env.RENDER_EXTERNAL_URL };
-  const server = createApp({ root: getCareerOpsRoot(), password: APP_PASSWORD, syncStatusFile: SYNC_STATUS_FILE, linkedin, mailbox: { user: process.env.GMX_EMAIL, password: process.env.GMX_APP_PASSWORD } });
+  const linkedin = { clientId: process.env.LINKEDIN_CLIENT_ID, clientSecret: process.env.LINKEDIN_CLIENT_SECRET, token: process.env.LINKEDIN_KEY, baseUrl: process.env.RENDER_EXTERNAL_URL };
+  const server = createApp({ root: getCareerOpsRoot(), password: APP_PASSWORD, syncStatusFile: SYNC_STATUS_FILE, linkedin, mailbox: { user: process.env.GMX_EMAIL, password: process.env.GMX_APP_PASSWORD, senders: [process.env.GMAIL_1, process.env.GMAIL_2] } });
   server.listen(Number(APP_PORT), '127.0.0.1', () => console.log(`app listening on ${APP_PORT}`));
   // Automatic scans run only while the server is awake; a missed one runs on the next tick.
   // A test copy does nothing by itself: no scans, no reminders.

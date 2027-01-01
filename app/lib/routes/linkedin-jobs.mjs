@@ -1,0 +1,60 @@
+// Bringing LinkedIn jobs into the tracker: fetch, review, add what is ticked.
+import path from 'node:path';
+import { APPLIED_STATUS, NEW_STATUS } from '../../public/shared.js';
+import { Duplicate, addJob } from '../add-job.mjs';
+import { compare, fetchLinkedinJobs, jobId } from '../linkedin-jobs.mjs';
+import { json, jsonBody, route } from '../http.mjs';
+import { readJson, writeJson } from '../state.mjs';
+import { readTracker } from '../tracker.mjs';
+
+const DAY = /^\d{4}-\d\d-\d\d$/;
+
+export function linkedinJobRoutes({ root, linkedin: { token, request } }) {
+  const file = path.join(root, 'data', 'app-linkedin.json');
+  const load = () => ({ since: '', same: [], skipped: [], ...readJson(file, {}) });
+
+  return [
+    route('GET', '/app/api/linkedin/jobs', (req, res) => json(res, { since: load().since, ready: Boolean(token) })),
+
+    route('POST', '/app/api/linkedin/jobs', async (req, res) => {
+      const since = (await jsonBody(req, 200))?.since;
+      if (!DAY.test(since)) return json(res, { error: 'Pick a date.' }, 400);
+      if (!token) return json(res, { error: 'LINKEDIN_KEY is not set on the server.' }, 400);
+      let found;
+      try {
+        found = await fetchLinkedinJobs(token, since, request);
+      } catch (e) {
+        console.error(`app: LinkedIn import: ${e.message}`);
+        return json(res, { error: e.name === 'TimeoutError' || e.message === 'fetch failed' ? 'LinkedIn could not be reached.' : e.message }, 502);
+      }
+      const state = load();
+      writeJson(file, { ...state, since });
+      return json(res, { ...compare(found.jobs, readTracker(root).rows, state), unnamed: found.unnamed });
+    }),
+
+    // "Same job" and "Skip": not offered again.
+    route('POST', '/app/api/linkedin/answer', async (req, res) => {
+      const sent = await jsonBody(req, 500);
+      if (!/^\d+$/.test(sent?.id) || !['same', 'skipped'].includes(sent.answer)) return json(res, { error: 'Unreadable request' }, 400);
+      const state = load();
+      state[sent.answer] = [...new Set([...state[sent.answer], sent.id])];
+      writeJson(file, state);
+      return json(res, {});
+    }),
+
+    route('POST', '/app/api/linkedin/add', async (req, res) => {
+      const job = await jsonBody(req, 4000);
+      const id = jobId(job?.url);
+      if (!id || !String(job.company || '').trim() || !String(job.role || '').trim() || !DAY.test(job.date)) {
+        return json(res, { error: 'Unreadable request' }, 400);
+      }
+      try {
+        const row = await addJob(root, { url: `https://www.linkedin.com/jobs/view/${id}`, company: job.company, role: job.role, date: job.date, status: job.applied ? APPLIED_STATUS : NEW_STATUS, text: '' });
+        return json(res, { id: row }, 201);
+      } catch (e) {
+        if (e instanceof Duplicate) return json(res, { error: e.message }, 409);
+        throw e;
+      }
+    }),
+  ];
+}

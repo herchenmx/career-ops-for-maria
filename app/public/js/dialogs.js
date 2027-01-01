@@ -14,7 +14,7 @@ const mayClose = {
     confirm('Discard what you typed?'),
 };
 // On a laptop these stay open on a click outside; they have a close button.
-const large = ['editor', 'files', 'scan'];
+const large = ['editor', 'files', 'scan', 'linkedin'];
 
 // A swipe that starts in something that scrolls by itself is left to it.
 const scrolls = (node, dialog) => {

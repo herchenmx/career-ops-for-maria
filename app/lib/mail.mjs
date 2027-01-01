@@ -40,9 +40,13 @@ export async function readMailbox({ user, password }, seen = {}) {
   return { messages, folders };
 }
 
-/** The email the script attached; null for anything else that reaches the mailbox. */
-export async function originalEmail(source) {
+/**
+ * The email the script attached. Null for anything else in the mailbox, and for
+ * anything not sent by one of the owner's own addresses (`senders`, lower case).
+ */
+export async function originalEmail(source, senders) {
   const outer = await simpleParser(source);
+  if (!senders.includes(outer.from?.value?.[0]?.address?.toLowerCase())) return null;
   const attached = outer.attachments.find((a) => a.filename === ORIGINAL);
   if (!attached) return null;
   const mail = await simpleParser(attached.content);
@@ -55,7 +59,9 @@ export async function originalEmail(source) {
   };
 }
 
-export function createMail(root, { user, password, read = readMailbox } = {}) {
+export function createMail(root, { user, password, senders = [], read = readMailbox } = {}) {
+  const allowed = senders.map((s) => String(s || '').trim().toLowerCase()).filter(Boolean);
+  const ready = Boolean(user && password && allowed.length);
   const file = path.join(root, 'data', 'app-emails.json');
   const load = () => readJson(file, { folders: {}, emails: [] }, (v) => Array.isArray(v?.emails));
   let problem = '';
@@ -65,7 +71,7 @@ export function createMail(root, { user, password, read = readMailbox } = {}) {
     const { messages, folders } = await read({ user, password }, load().folders);
     const found = [];
     for (const source of messages) {
-      const mail = await originalEmail(source);
+      const mail = await originalEmail(source, allowed);
       if (mail) found.push(mail);
     }
     const state = load(); // read again: a person may have changed something meanwhile
@@ -83,10 +89,10 @@ export function createMail(root, { user, password, read = readMailbox } = {}) {
   }
 
   return {
-    ready: Boolean(user && password),
+    ready,
     /** Look for new mail. Never throws: what went wrong is shown on the Emails screen. */
     check() {
-      if (!user || !password) return Promise.resolve(0);
+      if (!ready) return Promise.resolve(0);
       running ||= fetchNew()
         .then((added) => { problem = ''; if (added) console.log(`app: mail: ${added} new`); return added; })
         .catch((e) => {

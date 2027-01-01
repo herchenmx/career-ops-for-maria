@@ -43,7 +43,7 @@ function queueRow(root, num, { date, company, role, status, url }) {
     `${Object.keys(fields).join('\t')}\n${Object.values(fields).join('\t')}\n`);
 }
 
-async function add(root, { url, company, role, status, text }) {
+async function add(root, { url, company, role, status, text, date = today() }) {
   company = oneLine(company);
   role = oneLine(role);
   const existing = findByUrl(root, url);
@@ -52,7 +52,6 @@ async function add(root, { url, company, role, status, text }) {
   makeFolders(root);
   await editTracker(root, (t) => withColumns(t));
 
-  const date = today();
   const num = (await runScript(root, 'reserve-report-num.mjs')).stdout.trim();
   try {
     queueRow(root, num, { date, company, role, status, url });
