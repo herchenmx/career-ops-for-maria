@@ -51,6 +51,12 @@ dialog::backdrop { background: var(--backdrop); }
 #mail-list .from { font-size: var(--text-s); color: var(--muted); }
 #mail-list .choices { display: flex; gap: var(--space-s); align-items: center; }
 #mail-list select { flex: 1; min-width: 0; }
+.picks { list-style: none; margin: 0; padding: 0; }
+.picks li { display: grid; gap: var(--space-s); padding: var(--space-m) 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.picks .check { display: flex; align-items: flex-start; gap: var(--space-sm); }
+.picks .from { font-size: var(--text-s); color: var(--muted); }
+.picks .choices { display: flex; gap: var(--space-s); align-items: center; }
+#linkedin-add:disabled { opacity: .5; }
 .mail-text { white-space: pre-wrap; max-height: 40vh; overflow: auto; font-size: var(--text-s); padding-top: var(--space-s); }
 header { flex-wrap: wrap; gap: var(--space-s); }
 #add, #notes { width: min(520px, 94vw); }

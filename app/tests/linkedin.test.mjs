@@ -1,0 +1,54 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { addJob } from '../lib/add-job.mjs';
+import { compare, fetchLinkedinJobs } from '../lib/linkedin-jobs.mjs';
+
+const url = (id) => `http://www.linkedin.com/jobs/view/${id}`;
+
+test('reads every page, drops older and repeated rows, and lets applied win', async () => {
+  const pages = {
+    JOB_APPLICATIONS: [[{ 'Company Name': 'Acme', 'Job Title': 'PM', 'Job Url': url(1), 'Application Date': '1/5/27, 9:00 AM', 'Contact Email': 'x' }],
+      [{ 'Company Name': 'Old', 'Job Title': 'PM', 'Job Url': url(2), 'Application Date': '3/30/12, 9:00 AM' }]],
+    SAVED_JOBS: [[1, 1, 3, 3, 4].map((n) => ({ 'Company Name': n === 4 ? '' : 'Beta', 'Job Title': 'PO', 'Job Url': url(n), 'Saved Date': '1/6/27, 10:00 PM' }))],
+  };
+  const request = async (address) => {
+    const at = new URL(address);
+    const list = pages[at.searchParams.get('domain')];
+    const n = Number(at.searchParams.get('start'));
+    return { status: 200, ok: true, json: async () => ({ elements: [{ snapshotData: list[n] }], paging: { links: n + 1 < list.length ? [{ rel: 'next' }] : [] } }) };
+  };
+  const { jobs, unnamed } = await fetchLinkedinJobs('t', '2027-01-01', request);
+  assert.deepEqual(jobs.map((j) => [j.id, j.applied, j.date]), [['3', false, '2027-01-06'], ['1', true, '2027-01-05']]);
+  assert.equal(unnamed, 1);
+  assert.ok(!('Contact Email' in jobs[1]));
+});
+
+test('matches by job number, then company and title', () => {
+  const rows = [
+    { Company: 'Acme GmbH', Role: 'Product Manager (m/f/d)', URL: '[x](https://www.linkedin.com/jobs/view/product-manager-at-acme-10)' },
+    { Company: 'Beta', Role: 'Senior Product Manager, Platform', URL: '' },
+  ];
+  const job = (id, company, role) => ({ id, company, role });
+  const result = compare([job('10', 'Anything', 'Else'), job('11', 'Acme', 'Product Manager'), job('12', 'Beta AG', 'Sr PM - Platform'),
+    job('13', 'Beta', 'Data Analyst'), job('14', 'Gamma', 'Product Manager'), job('15', 'Gamma', 'PO')], rows, { skipped: ['15'] });
+  assert.deepEqual(result.possible.map((j) => j.id), ['11', '12']);
+  assert.deepEqual(result.fresh.map((j) => j.id), ['13', '14']);
+  assert.equal(result.already, 2);
+});
+
+test('a ticked job is added with its LinkedIn date, also when the company already has that role', async () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'app-li-'));
+  mkdirSync(path.join(root, 'data'));
+  const file = path.join(root, 'data', 'applications.md');
+  writeFileSync(file, '# Applications Tracker\n\n| # | Date | Company | Role | Score | Status | PDF | Report | Notes | URL | JD |\n|---|---|---|---|---|---|---|---|---|---|---|\n| 1 | 2026-01-01 | Acme | Product Manager | N/A | Applied | ❌ | — | — | [l](https://www.linkedin.com/jobs/view/10) | — |\n');
+  try {
+    await addJob(root, { url: 'https://www.linkedin.com/jobs/view/99', company: 'Acme', role: 'Product Manager', status: 'Applied', date: '2027-01-05', text: '' });
+    const rows = readFileSync(file, 'utf8').split('\n').filter((l) => /^\| \d/.test(l));
+    assert.equal(rows.length, 2);
+    assert.match(rows.join('\n'), /2026-01-01 .*jobs\/view\/10/);
+    assert.match(rows.join('\n'), /2027-01-05 .*jobs\/view\/99/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});

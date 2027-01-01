@@ -2,6 +2,7 @@
 import './js/android.js';
 import './js/dialogs.js';
 import './js/files.js';
+import './js/linkedin.js';
 import './js/list.js';
 import { openAdd } from './js/add.js';
 import { $ } from './js/dom.js';
