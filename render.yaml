@@ -26,5 +26,11 @@ services:
         sync: false
       - key: BRIGHTDATA_API_KEY
         sync: false
+      - key: LINKEDIN_CLIENT_ID
+        value: 77gkug8d9yrmgs
+      - key: LINKEDIN_CLIENT_SECRET
+        sync: false
+      - key: LINKEDIN_KEY
+        sync: false
       - key: ANTHROPIC_MODEL
         value: claude-sonnet-5-5

@@ -452,3 +452,30 @@ test('the job list says which documents have been written', async () => {
   assert.equal(res.status, 200);
   assert.ok((await list()).written.includes(`${row['#']}:letter`));
 });
+
+test('LinkedIn sign-in: shows the token once and refuses a callback it did not start', async () => {
+  const dir = makeRoot();
+  const asked = [];
+  const request = async (url, options) => {
+    asked.push(new URLSearchParams(options.body));
+    return { status: 200, json: async () => ({ access_token: 'token<&>', expires_in: 31_536_000 }) };
+  };
+  const app = createApp({ root: dir, password, syncStatusFile: path.join(dir, 'none'), linkedin: { clientId: 'id', clientSecret: 'shh', baseUrl: 'https://jobs.test', request } });
+  await new Promise((r) => app.listen(0, '127.0.0.1', r));
+  const at = (url, headers = { cookie }) => fetch(`http://127.0.0.1:${app.address().port}${url}`, { headers, redirect: 'manual' });
+  try {
+    assert.equal((await at('/app/linkedin/connect', {})).headers.get('location'), '/app/login.html');
+    const to = new URL((await at('/app/linkedin/connect')).headers.get('location'));
+    assert.equal(to.origin, 'https://www.linkedin.com');
+    assert.equal(to.searchParams.get('redirect_uri'), 'https://jobs.test/app/linkedin/callback');
+    assert.equal(to.searchParams.get('scope'), 'r_dma_portability_self_serve');
+    assert.match(await (await at('/app/linkedin/callback?code=x&state=wrong')).text(), /expired/);
+    assert.equal(asked.length, 0);
+    const done = `/app/linkedin/callback?code=abc&state=${to.searchParams.get('state')}`;
+    const page = await (await at(done)).text();
+    assert.match(page, /token&lt;&amp;&gt;/);
+    assert.ok(!page.includes('shh'));
+    assert.equal(asked[0].get('code'), 'abc');
+    assert.match(await (await at(done)).text(), /expired/);
+  } finally { app.close(); }
+});

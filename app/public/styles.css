@@ -121,6 +121,9 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .scan-body summary { cursor: pointer; font-weight: 600; }
 
 footer { padding: var(--space-l); text-align: center; }
+footer a { margin-left: var(--space-m); color: var(--accent); font-size: var(--text-s); }
+.plain { max-width: 520px; margin: 0 auto; }
+.token { width: 100%; overflow-wrap: anywhere; font: var(--text-s)/1.4 monospace; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-sm); }
 
 /* Phone: a short list; tapping a job opens its details from the bottom. */
 @media (max-width: 700px) {
