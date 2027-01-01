@@ -57,19 +57,30 @@ export async function loadMail() {
 
 export function openMail(job = null) {
   only = job;
+  $('#mail-status').textContent = '';
   show();
   dialog.showModal();
 }
 
 $('#mail-open').addEventListener('click', () => { openMail(); loadMail().catch(() => {}); });
 $('#mail-check').addEventListener('click', async (e) => {
-  e.target.disabled = true;
+  const button = e.currentTarget;
+  const status = $('#mail-status');
+  button.disabled = true;
+  button.setAttribute('aria-busy', 'true');
+  button.textContent = 'Checking…';
+  status.textContent = '';
   try {
-    changed(await post('/app/api/mail/check', ''));
+    const next = await post('/app/api/mail/check', '');
+    changed(next);
     show();
+    const time = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    if (next.ready && !next.problem) status.textContent = `Checked at ${time}: ${next.added ? `${next.added} new` : 'nothing new'}.`;
   } catch {
     problem($('#mail .problem'), 'The mailbox could not be checked.');
   } finally {
-    e.target.disabled = false;
+    button.disabled = false;
+    button.removeAttribute('aria-busy');
+    button.textContent = 'Check now';
   }
 });

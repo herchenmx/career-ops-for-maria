@@ -40,12 +40,14 @@ export function linkedinJobRoutes({ root, linkedin: { token, request } }) {
       return json(res, { ...compare(found.jobs, readTracker(root).rows, state), unnamed: found.unnamed });
     }),
 
-    // "Same job" and "Skip": not offered again.
+    // "Same job" and "Skip": not offered again, until undone (one job, or all).
     route('POST', '/app/api/linkedin/answer', async (req, res) => {
       const sent = await jsonBody(req, 500);
-      if (!/^\d+$/.test(sent?.id) || !['same', 'skipped'].includes(sent.answer)) return json(res, { error: 'Unreadable request' }, 400);
+      const all = sent?.all === true && sent.answer === null;
+      if (!all && (!/^\d+$/.test(sent?.id) || ![null, 'same', 'skipped'].includes(sent.answer))) return json(res, { error: 'Unreadable request' }, 400);
       const state = load();
-      state[sent.answer] = [...new Set([...state[sent.answer], sent.id])];
+      for (const list of ['same', 'skipped']) state[list] = all ? [] : state[list].filter((id) => id !== sent.id);
+      if (sent.answer) state[sent.answer].push(sent.id);
       writeJson(file, state);
       return json(res, {});
     }),

@@ -57,6 +57,10 @@ dialog::backdrop { background: var(--backdrop); }
 .picks .from { font-size: var(--text-s); color: var(--muted); }
 .picks .choices { display: flex; gap: var(--space-s); align-items: center; }
 #linkedin-add:disabled { opacity: .5; }
+.picks li.answered > :not(.done) { display: none; }
+.picks .done { color: var(--muted); }
+#mail-check[aria-busy="true"]::before { content: ''; display: inline-block; width: .8em; height: .8em; margin-right: var(--space-s); vertical-align: -.05em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 .mail-text { white-space: pre-wrap; max-height: 40vh; overflow: auto; font-size: var(--text-s); padding-top: var(--space-s); }
 header { flex-wrap: wrap; gap: var(--space-s); }
 #add, #notes { width: min(520px, 94vw); }
