@@ -40,7 +40,7 @@ test('matches by job number, then company and title', () => {
     job('13', 'Beta', 'Data Analyst'), job('14', 'Gamma', 'Product Manager'), job('15', 'Gamma', 'PO')], rows, { skipped: ['15'] });
   assert.deepEqual(result.possible.map((j) => j.id), ['11', '12']);
   assert.deepEqual(result.fresh.map((j) => j.id), ['13', '14']);
-  assert.equal(result.already, 2);
+  assert.deepEqual([result.already, result.hidden], [1, 1]);
 });
 
 test('a ticked job is added with its LinkedIn date, also when the company already has that role', async () => {
@@ -75,4 +75,24 @@ test('a rejected token is remembered until another one is set', async () => {
     assert.equal((await ask('old')).expired, true);
     assert.equal((await ask('new')).expired, false);
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('Same job and Skip can be undone, one or all', async () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'app-li-'));
+  const password = 'a-long-test-password';
+  mkdirSync(path.join(root, 'data'));
+  const app = createApp({ root, password, syncStatusFile: path.join(root, 'none') });
+  await new Promise((r) => app.listen(0, '127.0.0.1', r));
+  const send = (body) => fetch(`http://127.0.0.1:${app.address().port}/app/api/linkedin/answer`, { method: 'POST', headers: { cookie: `app_session=${issueToken(password)}` }, body: JSON.stringify(body) });
+  const saved = () => { const { same, skipped } = JSON.parse(readFileSync(path.join(root, 'data', 'app-linkedin.json'), 'utf8')); return [same, skipped]; };
+  try {
+    await send({ id: '1', answer: 'same' });
+    await send({ id: '2', answer: 'skipped' });
+    await send({ id: '3', answer: 'skipped' });
+    await send({ id: '2', answer: null });
+    assert.deepEqual(saved(), [['1'], ['3']]);
+    await send({ all: true, answer: null });
+    assert.deepEqual(saved(), [[], []]);
+    assert.equal((await send({ all: true, answer: 'same' })).status, 400);
+  } finally { app.close(); rmSync(root, { recursive: true, force: true }); }
 });

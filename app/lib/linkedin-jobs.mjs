@@ -84,8 +84,10 @@ export function compare(jobs, rows, { same = [], skipped = [] } = {}) {
   const fresh = [];
   const possible = [];
   let already = 0;
+  let hidden = 0; // of those, the ones hidden by an answer, which can be undone
   for (const job of jobs) {
-    if (linked.has(job.id) || answered.has(job.id)) { already += 1; continue; }
+    if (linked.has(job.id)) { already += 1; continue; }
+    if (answered.has(job.id)) { hidden += 1; continue; }
     const company = companyKey(job.company);
     const title = titleWords(job.role);
     const best = rows.filter((r) => companyKey(r.Company) === company)
@@ -94,5 +96,5 @@ export function compare(jobs, rows, { same = [], skipped = [] } = {}) {
     if (best && best.score >= 0.6) possible.push({ ...job, match: { company: best.r.Company, role: best.r.Role, date: best.r.Date, status: best.r.Status } });
     else fresh.push(job);
   }
-  return { fresh, possible, already };
+  return { fresh, possible, already, hidden };
 }

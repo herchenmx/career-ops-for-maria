@@ -7,7 +7,7 @@ import { load } from './store.js';
 
 const dialog = $('#linkedin');
 const say = (text) => problem($('#linkedin .problem'), text);
-const ticked = () => [...dialog.querySelectorAll('li input:checked')];
+const ticked = () => [...dialog.querySelectorAll('li:not(.answered) input:checked')];
 
 function count() {
   const n = ticked().length;
@@ -20,12 +20,26 @@ function item(job) {
   box.job = job;
   box.addEventListener('change', count);
   const line = el('li', {});
-  const answer = (value, label) => el('button', { type: 'button', className: 'cell', onclick: async () => {
+  const send = async (value) => {
+    say('');
     try {
       await post('/app/api/linkedin/answer', JSON.stringify({ id: job.id, answer: value }));
-      line.remove();
-      count();
-    } catch (error) { say(error.message); }
+      return true;
+    } catch (error) { say(error.message); return false; }
+  };
+  // An answered job collapses to one line with "Undo".
+  const answer = (value, label) => el('button', { type: 'button', className: 'cell', onclick: async () => {
+    if (!await send(value)) return;
+    const done = el('div', { className: 'done' }, `${value === 'same' ? 'Same job' : 'Skipped'}: ${job.company}, ${job.role} `,
+      el('button', { type: 'button', className: 'cell', onclick: async () => {
+        if (!await send(null)) return;
+        done.remove();
+        line.classList.remove('answered');
+        count();
+      } }, 'Undo'));
+    line.classList.add('answered');
+    line.append(done);
+    count();
   } }, label);
   line.append(
     el('label', { className: 'check' }, box, el('span', {}, el('strong', {}, job.company), el('br'), job.role)),
@@ -40,7 +54,9 @@ function show(found) {
     $(`#linkedin-${list}-title`).textContent = `${title} (${jobs.length})`;
     $(`#linkedin-${list}`).replaceChildren(...jobs.map(item));
   }
-  $('#linkedin-note').textContent = `${found.already} already added or answered, not shown.` +
+  $('#linkedin-undo').textContent = `Undo all Same job and Skip (${found.hidden})`;
+  $('#linkedin-undo').hidden = !found.hidden;
+  $('#linkedin-note').textContent = `${found.already} already in your tracker and ${found.hidden} marked Same job or Skip, not shown.` +
     (found.unnamed ? ` ${found.unnamed} have no company or title and are not shown.` : '');
   $('#linkedin-result').hidden = false;
   count();
@@ -79,6 +95,14 @@ $('#linkedin-fetch').addEventListener('submit', async (e) => {
     button.disabled = false;
     button.textContent = 'Fetch from LinkedIn';
   }
+});
+
+$('#linkedin-undo').addEventListener('click', async () => {
+  say('');
+  try {
+    await post('/app/api/linkedin/answer', JSON.stringify({ all: true, answer: null }));
+    $('#linkedin-fetch').requestSubmit();
+  } catch (error) { say(error.message); }
 });
 
 // One at a time, so a failure says which job and the rest still go in.

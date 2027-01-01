@@ -3,10 +3,10 @@ import { json, jsonBody, route } from '../http.mjs';
 import { findRow } from '../tracker.mjs';
 
 export function mailRoutes({ root, mail }) {
-  const answer = (res) => json(res, { ...mail.list(), ready: mail.ready });
+  const answer = (res, extra) => json(res, { ...mail.list(), ready: mail.ready, ...extra });
   return [
     route('GET', '/app/api/mail', (req, res) => answer(res)),
-    route('POST', '/app/api/mail/check', async (req, res) => { await mail.check(); return answer(res); }),
+    route('POST', '/app/api/mail/check', async (req, res) => { const added = await mail.check(); return answer(res, { added }); }),
     route('POST', '/app/api/mail/change', async (req, res) => {
       const sent = await jsonBody(req, 4000);
       const job = sent?.job === null || sent?.job === undefined ? null : String(sent.job);
