@@ -3,6 +3,7 @@ import { DOCS } from '../shared.js';
 import { $, button, el } from './dom.js';
 import { openEditor } from './editor.js';
 import { showJob } from './job.js';
+import { emailsFor, onMail, openMail } from './mail.js';
 import { editNotes } from './notes.js';
 import { blank, evaluating, hasDescription, isWriting, offersDocument, postingLink, postingOf, richText, shownColumns, statusOption, statusSelect } from './rows.js';
 import { data, onChange } from './store.js';
@@ -70,6 +71,9 @@ function cell(row, column) {
   if (column === 'Notes') {
     return [...(blank(value) ? [] : [...richText(value), ' ']), button(blank(value) ? 'Add' : 'Edit', () => editNotes(row))];
   }
+  if (column === 'Company' && emailsFor(row['#']).length) {
+    return [value, ' ', button('✉', () => openMail(row['#']))];
+  }
   return blank(value) ? ['—'] : richText(value);
 }
 
@@ -100,6 +104,7 @@ onChange(() => {
   render();
 });
 
+onMail(render);
 $('#search').addEventListener('input', render);
 $('#status').addEventListener('change', render);
 $('#sort').addEventListener('change', () => {

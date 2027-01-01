@@ -45,7 +45,13 @@ dialog::backdrop { background: var(--backdrop); }
 .wrong:target { display: block; }
 #cards, #job .job-role { display: none; }
 #files-open { margin-left: auto; align-self: center; }
-#add-open, #scan-open { align-self: center; }
+#add-open, #scan-open, #mail-open { align-self: center; }
+#mail-list { list-style: none; margin: 0; padding: 0; }
+#mail-list li { display: grid; gap: var(--space-s); padding: var(--space-m) 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+#mail-list .from { font-size: var(--text-s); color: var(--muted); }
+#mail-list .choices { display: flex; gap: var(--space-s); align-items: center; }
+#mail-list select { flex: 1; min-width: 0; }
+.mail-text { white-space: pre-wrap; max-height: 40vh; overflow: auto; font-size: var(--text-s); padding-top: var(--space-s); }
 header { flex-wrap: wrap; gap: var(--space-s); }
 #add, #notes { width: min(520px, 94vw); }
 #add:focus { outline: none; }
@@ -130,6 +136,9 @@ footer a { margin-left: var(--space-m); color: var(--accent); font-size: var(--t
   body { padding: var(--space-m); }
   header button { padding: var(--space-s) var(--space-sm); font-size: var(--text-m); }
   header { column-gap: 6px; }
+  /* The title has its own line; the buttons sit together under it. */
+  #count { flex: 1 0 70%; }
+  #files-open { margin-left: 0; }
   main table { display: none; }
   .filters { flex-wrap: wrap; }
   .filters input { flex-basis: 100%; max-width: none; }
