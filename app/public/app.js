@@ -2,7 +2,7 @@
 import './js/android.js';
 import './js/dialogs.js';
 import './js/files.js';
-import './js/linkedin.js';
+import { linkedinState } from './js/linkedin.js';
 import './js/list.js';
 import { openAdd } from './js/add.js';
 import { $ } from './js/dom.js';
@@ -29,6 +29,7 @@ logUsage('open');
 const sharedText = ['url', 'text', 'title'].map((k) => opened.get(k) || '').join(' ').match(/https?:\/\/\S+/)?.[0];
 load().then(() => {
   loadMail().catch(() => {});
+  linkedinState().catch(() => {});
   // Opened from the daily reminder: show only the jobs with that status.
   const wanted = opened.get('status');
   if (wanted) {

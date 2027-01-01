@@ -1,8 +1,9 @@
 // Bringing LinkedIn jobs into the tracker: fetch, review, add what is ticked.
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { APPLIED_STATUS, NEW_STATUS } from '../../public/shared.js';
 import { Duplicate, addJob } from '../add-job.mjs';
-import { compare, fetchLinkedinJobs, jobId } from '../linkedin-jobs.mjs';
+import { Rejected, compare, fetchLinkedinJobs, jobId } from '../linkedin-jobs.mjs';
 import { json, jsonBody, route } from '../http.mjs';
 import { readJson, writeJson } from '../state.mjs';
 import { readTracker } from '../tracker.mjs';
@@ -13,8 +14,14 @@ export function linkedinJobRoutes({ root, linkedin: { token, request } }) {
   const file = path.join(root, 'data', 'app-linkedin.json');
   const load = () => ({ since: '', same: [], skipped: [], ...readJson(file, {}) });
 
+  // Which token LinkedIn turned down, so that a new one starts with a clean slate.
+  const mark = token ? createHash('sha256').update(token).digest('hex').slice(0, 12) : '';
+
   return [
-    route('GET', '/app/api/linkedin/jobs', (req, res) => json(res, { since: load().since, ready: Boolean(token) })),
+    route('GET', '/app/api/linkedin/jobs', (req, res) => {
+      const state = load();
+      json(res, { since: state.since, ready: Boolean(token), expired: Boolean(token) && state.rejected === mark });
+    }),
 
     route('POST', '/app/api/linkedin/jobs', async (req, res) => {
       const since = (await jsonBody(req, 200))?.since;
@@ -25,10 +32,11 @@ export function linkedinJobRoutes({ root, linkedin: { token, request } }) {
         found = await fetchLinkedinJobs(token, since, request);
       } catch (e) {
         console.error(`app: LinkedIn import: ${e.message}`);
+        if (e instanceof Rejected) writeJson(file, { ...load(), rejected: mark });
         return json(res, { error: e.name === 'TimeoutError' || e.message === 'fetch failed' ? 'LinkedIn could not be reached.' : e.message }, 502);
       }
       const state = load();
-      writeJson(file, { ...state, since });
+      writeJson(file, { ...state, since, rejected: undefined });
       return json(res, { ...compare(found.jobs, readTracker(root).rows, state), unnamed: found.unnamed });
     }),
 
