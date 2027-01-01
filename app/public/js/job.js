@@ -3,6 +3,7 @@ import { DOCS, descriptionOf } from '../shared.js';
 import { get, jobPath } from './api.js';
 import { $, button, el } from './dom.js';
 import { openEditor } from './editor.js';
+import { emailsFor, openMail } from './mail.js';
 import { editNotes } from './notes.js';
 import { HIDDEN, blank, evaluating, has, hasDescription, isWriting, offersDocument, postingLink, postingOf, richText, statusSelect } from './rows.js';
 import { data, onChange, onFinished, rowById } from './store.js';
@@ -30,6 +31,8 @@ function fillActions(row) {
     button(`Score ${evaluating(row) ? '…' : row.Score || '—'}`, () => openEvaluation(row)),
     button(blank(row.Notes) ? 'Add note' : 'Edit note', () => editNotes(row, () => fillJob(row))),
   ];
+  const emails = emailsFor(row['#']).length;
+  if (emails) actions.push(button(`Emails (${emails})`, () => openMail(row['#'])));
   for (const [kind, doc] of Object.entries(DOCS)) {
     if (!offersDocument(row, kind)) continue;
     actions.push(button(isWriting(row, kind) ? `${doc.title}: writing…` : doc.title, () => openEditor(row, kind)));

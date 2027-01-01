@@ -1,0 +1,45 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createMail } from '../lib/mail.mjs';
+import { matchJob } from '../lib/mail-match.mjs';
+
+const rows = [
+  { '#': '1', Company: 'Emil Group GmbH', Role: 'Product Manager (m/f/d)' },
+  { '#': '2', Company: 'Acme', Role: 'Product Manager' },
+  { '#': '3', Company: 'Acme', Role: 'Senior Product Manager' },
+];
+
+test('matches by sender, subject, then body; leaves doubtful ones to the user', () => {
+  assert.equal(matchJob({ from: 'jobs@emilgroup.example', subject: 'Thanks' }, rows), '1');
+  assert.equal(matchJob({ from: 'no-reply@ats.example', subject: 'Your application', text: 'Thank you for applying to Emil Group.' }, rows), '1');
+  assert.equal(matchJob({ subject: 'Acme: your application as Senior Product Manager' }, rows), '3');
+  assert.equal(matchJob({ subject: 'Acme says thanks' }, rows), null);
+  assert.equal(matchJob({ subject: 'Newsletter', text: 'Nothing here' }, rows), null);
+});
+
+const eml = (id, subject) => `Message-ID: <${id}>\r\nFrom: Acme Hiring <hr@acme.example>\r\nSubject: ${subject}\r\nDate: Fri, 01 Jan 2027 10:00:00 +0000\r\n\r\nHello there\r\n`;
+const forwarded = (id, subject) => Buffer.from(['Subject: Job mail', 'MIME-Version: 1.0', 'Content-Type: multipart/mixed; boundary=x', '', '--x', 'Content-Type: text/plain', '', 'copy', '--x',
+  'Content-Type: application/octet-stream; name="original.eml"', 'Content-Disposition: attachment; filename="original.eml"', 'Content-Transfer-Encoding: base64', '', Buffer.from(eml(id, subject)).toString('base64'), '--x--', ''].join('\r\n'));
+
+test('reads forwarded mail once, ignores other mail, and keeps the user’s choice', async () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'app-mail-'));
+  mkdirSync(path.join(root, 'data'));
+  writeFileSync(path.join(root, 'data', 'applications.md'), '| # | Date | Company | Role | Score | Status | PDF | Report | Notes |\n|---|---|---|---|---|---|---|---|---|\n| 2 | 2027-01-01 | Acme | PM | N/A | Applied | ❌ | — | — |\n');
+  const messages = [forwarded('a@x', 'Your application'), Buffer.from('Subject: Welcome to the mailbox\r\n\r\nspam')];
+  const mail = createMail(root, { user: 'u', password: 'p', read: async () => ({ messages, folders: {} }) });
+  try {
+    assert.equal(await mail.check(), 1);
+    assert.equal(await mail.check(), 0);
+    const [email] = mail.list().emails;
+    assert.deepEqual([email.from, email.subject, email.job], ['"Acme Hiring" <hr@acme.example>', 'Your application', '2']);
+    assert.match(email.text, /Hello there/);
+    assert.ok(mail.change(email.id, { job: null }));
+    assert.equal(mail.list().emails[0].job, null);
+    mail.change(email.id, { hidden: true });
+    assert.equal(await mail.check(), 0);
+    assert.equal(mail.list().emails.length, 0);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});

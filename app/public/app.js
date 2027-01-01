@@ -6,6 +6,7 @@ import './js/list.js';
 import { openAdd } from './js/add.js';
 import { $ } from './js/dom.js';
 import { render } from './js/list.js';
+import { loadMail } from './js/mail.js';
 import { openScan } from './js/scan.js';
 import { load } from './js/store.js';
 import { logUsage } from './js/usage.js';
@@ -19,13 +20,14 @@ if (opened.has('scan')) {
 
 document.addEventListener('visibilitychange', () => {
   logUsage(document.hidden ? 'close' : 'open');
-  if (!document.hidden) load().catch(() => {});
+  if (!document.hidden) load().then(loadMail).catch(() => {});
 });
 logUsage('open');
 
 // A link shared to the installed app arrives in the address.
 const sharedText = ['url', 'text', 'title'].map((k) => opened.get(k) || '').join(' ').match(/https?:\/\/\S+/)?.[0];
 load().then(() => {
+  loadMail().catch(() => {});
   // Opened from the daily reminder: show only the jobs with that status.
   const wanted = opened.get('status');
   if (wanted) {

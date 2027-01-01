@@ -26,6 +26,10 @@ services:
         sync: false
       - key: BRIGHTDATA_API_KEY
         sync: false
+      - key: GMX_EMAIL
+        sync: false
+      - key: GMX_APP_PASSWORD
+        sync: false
       - key: LINKEDIN_CLIENT_ID
         value: 77gkug8d9yrmgs
       - key: LINKEDIN_CLIENT_SECRET

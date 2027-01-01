@@ -155,6 +155,10 @@ test('laptop: add a job, change it, and open every screen', async () => {
   await heading('Date').click();
   assert.deepEqual(await companies(), ['Zeta', 'Acme']);
 
+  await page.click('#mail-open');
+  await page.getByText('The mailbox is not set up on the server.').waitFor();
+  await page.click('#mail button[aria-label=Close]');
+
   await page.fill('#search', 'nothing like this');
   await page.getByText('No job matches.').waitFor();
 
