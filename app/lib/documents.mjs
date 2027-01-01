@@ -127,7 +127,7 @@ export async function documentHtml(root, id, kind, { preview = false } = {}) {
 
 /** career-ops' warnings worth showing: not the notes it prints on every run. */
 export function readWarnings(log) {
-  const lines = log.split('\n').filter((line) => /⚠️|❌|^\s*[-•] /.test(line) && !/cv-facts\.json|count not checked/.test(line))
+  const lines = log.split('\n').filter((line) => /⚠️|❌|^\s*[-•] /.test(line) && !/cv-facts\.json|count not checked|PDF not verified:/.test(line))
     .map((line) => line.trim());
   // Drop a fact-check heading that has nothing left under it.
   return lines.filter((line, i) => !/fact check warning/i.test(line) || /^[-•]/.test(lines[i + 1] || '')).slice(0, 12);
