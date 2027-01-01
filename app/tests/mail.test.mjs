@@ -21,15 +21,15 @@ test('matches by sender, subject, then body; leaves doubtful ones to the user', 
 });
 
 const eml = (id, subject) => `Message-ID: <${id}>\r\nFrom: Acme Hiring <hr@acme.example>\r\nSubject: ${subject}\r\nDate: Fri, 01 Jan 2027 10:00:00 +0000\r\n\r\nHello there\r\n`;
-const forwarded = (id, subject) => Buffer.from(['Subject: Job mail', 'MIME-Version: 1.0', 'Content-Type: multipart/mixed; boundary=x', '', '--x', 'Content-Type: text/plain', '', 'copy', '--x',
+const forwarded = (id, subject, from = 'Me@Gmail.test') => Buffer.from([`From: Me <${from}>`, 'Subject: Job mail', 'MIME-Version: 1.0', 'Content-Type: multipart/mixed; boundary=x', '', '--x', 'Content-Type: text/plain', '', 'copy', '--x',
   'Content-Type: application/octet-stream; name="original.eml"', 'Content-Disposition: attachment; filename="original.eml"', 'Content-Transfer-Encoding: base64', '', Buffer.from(eml(id, subject)).toString('base64'), '--x--', ''].join('\r\n'));
 
 test('reads forwarded mail once, ignores other mail, and keeps the user’s choice', async () => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'app-mail-'));
   mkdirSync(path.join(root, 'data'));
   writeFileSync(path.join(root, 'data', 'applications.md'), '| # | Date | Company | Role | Score | Status | PDF | Report | Notes |\n|---|---|---|---|---|---|---|---|---|\n| 2 | 2027-01-01 | Acme | PM | N/A | Applied | ❌ | — | — |\n');
-  const messages = [forwarded('a@x', 'Your application'), Buffer.from('Subject: Welcome to the mailbox\r\n\r\nspam')];
-  const mail = createMail(root, { user: 'u', password: 'p', read: async () => ({ messages, folders: {} }) });
+  const messages = [forwarded('a@x', 'Your application'), forwarded('b@x', 'Not mine', 'stranger@else.test'), Buffer.from('From: me@gmail.test\r\nSubject: No attachment\r\n\r\nhello')];
+  const mail = createMail(root, { user: 'u', password: 'p', senders: ['me@gmail.test', undefined], read: async () => ({ messages, folders: {} }) });
   try {
     assert.equal(await mail.check(), 1);
     assert.equal(await mail.check(), 0);

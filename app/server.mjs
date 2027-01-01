@@ -109,7 +109,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { APP_PASSWORD, APP_PORT = '4318', SYNC_STATUS_FILE = '/tmp/sync-status' } = process.env;
   if (!APP_PASSWORD) { console.error('app: APP_PASSWORD must be set.'); process.exit(1); }
   const linkedin = { clientId: process.env.LINKEDIN_CLIENT_ID, clientSecret: process.env.LINKEDIN_CLIENT_SECRET, token: process.env.LINKEDIN_KEY, baseUrl: process.env.RENDER_EXTERNAL_URL };
-  const server = createApp({ root: getCareerOpsRoot(), password: APP_PASSWORD, syncStatusFile: SYNC_STATUS_FILE, linkedin, mailbox: { user: process.env.GMX_EMAIL, password: process.env.GMX_APP_PASSWORD } });
+  const server = createApp({ root: getCareerOpsRoot(), password: APP_PASSWORD, syncStatusFile: SYNC_STATUS_FILE, linkedin, mailbox: { user: process.env.GMX_EMAIL, password: process.env.GMX_APP_PASSWORD, senders: [process.env.GMAIL_1, process.env.GMAIL_2] } });
   server.listen(Number(APP_PORT), '127.0.0.1', () => console.log(`app listening on ${APP_PORT}`));
   // Automatic scans run only while the server is awake; a missed one runs on the next tick.
   // A test copy does nothing by itself: no scans, no reminders.
