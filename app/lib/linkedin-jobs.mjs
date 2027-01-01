@@ -11,6 +11,14 @@ export function linkedinDate(text) {
   return m ? `20${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}` : '';
 }
 
+/** The same with the time of day, to put a day's jobs in order: 2027-01-31T21:05. */
+export function linkedinTime(text) {
+  const m = String(text || '').match(/, (\d{1,2}):(\d\d)\s*([AP])M/);
+  const day = linkedinDate(text);
+  if (!day || !m) return day;
+  return `${day}T${String((Number(m[1]) % 12) + (m[3] === 'P' ? 12 : 0)).padStart(2, '0')}:${m[2]}`;
+}
+
 export const jobId = (url) => String(url || '').match(/linkedin\.com\/(?:comm\/)?jobs\/view\/(?:[^/?\s)\]]*?-)?(\d+)/)?.[1] || '';
 
 export class Rejected extends Error {}
@@ -43,12 +51,12 @@ export async function fetchLinkedinJobs(token, since, request = fetch) {
       const date = linkedinDate(row[dateKey]);
       if (!id || !date || date < since) continue;
       const known = jobs.get(id);
-      if (known && (known.applied > applied || (known.applied === applied && known.date >= date))) continue;
-      jobs.set(id, { id, date, applied, company: String(row['Company Name'] || '').trim(), role: String(row['Job Title'] || '').trim(), url: `https://www.linkedin.com/jobs/view/${id}` });
+      if (known && (known.applied > applied || (known.applied === applied && known.at >= linkedinTime(row[dateKey])))) continue;
+      jobs.set(id, { id, date, at: linkedinTime(row[dateKey]), applied, company: String(row['Company Name'] || '').trim(), role: String(row['Job Title'] || '').trim(), url: `https://www.linkedin.com/jobs/view/${id}` });
     }
   }
   const all = [...jobs.values()].filter((j) => (j.company && j.role) || !++unnamed);
-  return { jobs: all.sort((a, b) => b.date.localeCompare(a.date)), unnamed };
+  return { jobs: all.sort((a, b) => b.at.localeCompare(a.at)), unnamed };
 }
 
 const LEGAL = new Set(['gmbh', 'mbh', 'ag', 'se', 'kg', 'co', 'inc', 'ltd', 'llc', 'bv', 'sa', 'ug', 'plc', 'the']);
