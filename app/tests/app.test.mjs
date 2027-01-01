@@ -235,7 +235,7 @@ test('a CV and a cover letter are drafted, edited, printed and linked', async ()
   let sent;
   const reply = (text) => ({ env: { ANTHROPIC_API_KEY: 'k' }, fetch: async (_url, init) => { sent = JSON.parse(init.body); return stream(text); } });
 
-  await writeDraft(data, id, 'cv', 'de', reply('```markdown\n# Sam Test\n\n## Experience\n\n### PM, Acme\n\n- Built things well. <script>x</script>\n```'));
+  await writeDraft(data, id, 'cv', 'de', reply('```markdown\n# Sam Test\n\n## Experience\n\n### PM, Acme\n\n- Built things well, and shipped them to customers on time. <script>x</script>\n```'));
   assert.match(sent.messages[0].content, /Write in German/);
   assert.match(readDocument(data, id, 'cv').draft, /^# Sam Test/);
   assert.doesNotMatch(await documentHtml(data, id, 'cv'), /<script>/);
@@ -265,7 +265,7 @@ test('a document page is only shown to a signed-in person', async () => {
 });
 
 test('only warnings that matter are shown', () => {
-  const noise = '⚠️  No config/cv-facts.json — x\n⚠️  CV fact check warning: a.html\n- count not checked: y';
+  const noise = '⚠️  No config/cv-facts.json — x\n⚠️  PDF not verified: pdfinfo not found on PATH\n⚠️  CV fact check warning: a.html\n- count not checked: y';
   assert.deepEqual(readWarnings(noise), []);
   assert.equal(readWarnings('⚠️  CV fact check warning: a.html\n- metric not found: 99%').length, 2);
 });
