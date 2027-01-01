@@ -13,6 +13,8 @@ export function linkedinDate(text) {
 
 export const jobId = (url) => String(url || '').match(/linkedin\.com\/(?:comm\/)?jobs\/view\/(?:[^/?\s)\]]*?-)?(\d+)/)?.[1] || '';
 
+export class Rejected extends Error {}
+
 // Every page of both lists: the API cannot filter or sort, so all of it is read.
 async function readList(domain, token, request) {
   const rows = [];
@@ -22,7 +24,7 @@ async function readList(domain, token, request) {
       signal: AbortSignal.timeout(30_000),
     });
     if (res.status === 404) break; // no data, or past the last page
-    if (res.status === 401) throw new Error('LinkedIn no longer accepts the token. Use Connect LinkedIn and update LINKEDIN_KEY in Render.');
+    if (res.status === 401) throw new Rejected('LinkedIn no longer accepts the token. Use Connect LinkedIn and update LINKEDIN_KEY in Render.');
     if (!res.ok) throw new Error(`LinkedIn answered ${res.status}. Try again later.`);
     const page = await res.json();
     rows.push(...(page.elements || []).flatMap((e) => e.snapshotData || []));

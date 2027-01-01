@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createApp } from '../server.mjs';
 import { addJob } from '../lib/add-job.mjs';
+import { issueToken } from '../lib/auth.mjs';
 import { compare, fetchLinkedinJobs } from '../lib/linkedin-jobs.mjs';
 
 const url = (id) => `http://www.linkedin.com/jobs/view/${id}`;
@@ -50,5 +52,25 @@ test('a ticked job is added with its LinkedIn date, also when the company alread
     assert.equal(rows.length, 2);
     assert.match(rows.join('\n'), /2026-01-01 .*jobs\/view\/10/);
     assert.match(rows.join('\n'), /2027-01-05 .*jobs\/view\/99/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a rejected token is remembered until another one is set', async () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'app-li-'));
+  const password = 'a-long-test-password';
+  const cookie = `app_session=${issueToken(password)}`;
+  const ask = async (token, method = 'GET') => {
+    const app = createApp({ root, password, syncStatusFile: path.join(root, 'none'), linkedin: { token, request: async () => ({ status: 401, ok: false }) } });
+    await new Promise((r) => app.listen(0, '127.0.0.1', r));
+    try {
+      const res = await fetch(`http://127.0.0.1:${app.address().port}/app/api/linkedin/jobs`, { method, headers: { cookie }, body: method === 'POST' ? '{"since":"2027-01-01"}' : undefined });
+      return await res.json();
+    } finally { app.close(); }
+  };
+  try {
+    assert.equal((await ask('old')).expired, false);
+    assert.match((await ask('old', 'POST')).error, /no longer accepts/);
+    assert.equal((await ask('old')).expired, true);
+    assert.equal((await ask('new')).expired, false);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

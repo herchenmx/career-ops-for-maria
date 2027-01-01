@@ -46,12 +46,19 @@ function show(found) {
   count();
 }
 
+// "Connect LinkedIn" is only offered when there is no token that works.
+export async function linkedinState() {
+  const state = await get('/app/api/linkedin/jobs');
+  $('#linkedin-connect').hidden = state.ready && !state.expired;
+  return state;
+}
+
 $('#linkedin-open').addEventListener('click', async () => {
   say('');
   $('#linkedin-result').hidden = true;
   dialog.showModal();
   try {
-    const state = await get('/app/api/linkedin/jobs');
+    const state = await linkedinState();
     $('#linkedin-since').value = state.since;
     if (!state.ready) say('LINKEDIN_KEY is not set on the server.');
   } catch (error) { say(error.message); }
@@ -68,6 +75,7 @@ $('#linkedin-fetch').addEventListener('submit', async (e) => {
   } catch (error) {
     say(error.message);
   } finally {
+    linkedinState().catch(() => {});
     button.disabled = false;
     button.textContent = 'Fetch from LinkedIn';
   }
