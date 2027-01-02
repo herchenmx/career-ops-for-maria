@@ -72,6 +72,22 @@ export function createMail(root, { user, password, senders = [], read = readMail
   let problem = '';
   let running = null;
 
+  // An email with no job is matched again, so that a job added later is found.
+  // Not one the owner set to "Which job?" by hand.
+  function rematched() {
+    const state = load();
+    const open = state.emails.filter((e) => !e.job && !e.hidden && !e.chosen);
+    if (!open.length) return state;
+    const rows = readTracker(root).rows;
+    let found = 0;
+    for (const email of open) {
+      email.job = matchJob(email, rows);
+      if (email.job) found += 1;
+    }
+    if (found) writeJson(file, state);
+    return state;
+  }
+
   async function fetchNew() {
     const { messages, folders } = await read({ user, password }, load().folders);
     const found = [];
@@ -108,14 +124,14 @@ export function createMail(root, { user, password, senders = [], read = readMail
         .finally(() => { running = null; });
       return running;
     },
-    list: () => ({ emails: load().emails.filter((e) => !e.hidden).sort((a, b) => b.date.localeCompare(a.date)), problem }),
+    list: () => ({ emails: rematched().emails.filter((e) => !e.hidden).sort((a, b) => b.date.localeCompare(a.date)), problem }),
     /** Set which job an email belongs to (null: none), or hide it for good. */
     change(id, { job, hidden }) {
       const state = load();
       const email = state.emails.find((e) => e.id === id);
       if (!email) return false;
       if (hidden) Object.assign(email, { hidden: true, text: '', job: null });
-      else email.job = job;
+      else Object.assign(email, { job, chosen: true });
       writeJson(file, state);
       return true;
     },

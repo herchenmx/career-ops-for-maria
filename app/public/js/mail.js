@@ -34,7 +34,7 @@ function item(email) {
   job.addEventListener('change', () => change(email.id, { job: job.value || null }));
   return el('li', {},
     el('strong', {}, email.subject || '(no subject)'),
-    el('div', { className: 'from' }, `${when(email.date)} · ${email.from}`),
+    el('div', { className: 'from' }, [when(email.date), email.from].filter(Boolean).join(' · ')),
     el('details', {}, el('summary', {}, 'Read'), el('div', { className: 'mail-text' }, email.text)),
     el('div', { className: 'choices' }, job,
       el('button', { type: 'button', className: 'cell', onclick: () => confirm('Remove this email from the app?') && change(email.id, { hidden: true }) }, 'Remove')));
