@@ -47,10 +47,10 @@ dialog::backdrop { background: var(--backdrop); }
 #files-open { margin-left: auto; align-self: center; }
 #add-open, #scan-open, #mail-open { align-self: center; }
 #mail-list { list-style: none; margin: 0; padding: 0; }
-#mail-list li { display: grid; gap: var(--space-s); padding: var(--space-m) 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+#mail-list li { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-s); padding: var(--space-m) 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 #mail-list .from { font-size: var(--text-s); color: var(--muted); }
 #mail-list .choices { display: flex; gap: var(--space-s); align-items: center; }
-#mail-list select { flex: 1; min-width: 0; }
+#mail-list select { flex: 0 1 24rem; min-width: 0; }
 .picks { list-style: none; margin: 0; padding: 0; }
 .picks li { display: grid; gap: var(--space-s); padding: var(--space-m) 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .picks .check { display: flex; align-items: flex-start; gap: var(--space-sm); }
