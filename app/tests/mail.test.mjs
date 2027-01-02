@@ -52,3 +52,19 @@ test('accepts a forward made by hand, and takes the sender from its quoted heade
   assert.match(email.text, /Thank you/);
   assert.equal(await jobEmail(source, ['other@gmail.test']), null);
 });
+
+test('an email without a job is matched when the job is added later, unless unset by hand', async () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'app-mail-'));
+  mkdirSync(path.join(root, 'data'));
+  const tracker = (rows) => writeFileSync(path.join(root, 'data', 'applications.md'), `| # | Date | Company | Role | Score | Status | PDF | Report | Notes |\n|---|---|---|---|---|---|---|---|---|\n${rows}`);
+  tracker('');
+  const messages = [forwarded('a@x', 'Your application'), forwarded('b@x', 'Your application')];
+  const mail = createMail(root, { user: 'u', password: 'p', senders: ['me@gmail.test'], read: async () => ({ messages, folders: {} }) });
+  try {
+    await mail.check();
+    assert.deepEqual(mail.list().emails.map((e) => e.job), [null, null]);
+    mail.change('<b@x>', { job: null });
+    tracker('| 2 | 2027-01-01 | Acme | PM | N/A | Applied | ❌ | — | — |\n');
+    assert.deepEqual(Object.fromEntries(mail.list().emails.map((e) => [e.id, e.job])), { '<a@x>': '2', '<b@x>': null });
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
