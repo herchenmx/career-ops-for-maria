@@ -1,5 +1,5 @@
-// Job emails, forwarded to their own mailbox by the Google script
-// (personal/gmail-forward.gs) and read from there over IMAP.
+// Job emails, forwarded by the owner to their own mailbox (by hand, or by
+// personal/gmail-forward.gs) and read from there over IMAP.
 import path from 'node:path';
 import { ImapFlow } from 'imapflow';
 import { simpleParser } from 'mailparser';
@@ -40,22 +40,27 @@ export async function readMailbox({ user, password }, seen = {}) {
   return { messages, folders };
 }
 
+// The sender named in the quoted header of a forward ("From:" or German "Von:").
+const quotedSender = (text) => text.match(/^[>\s]*\*?(?:From|Von):\*?\s*(.+)$/m)?.[1].replace(/\*/g, '').trim() || '';
+
 /**
- * The email the script attached. Null for anything else in the mailbox, and for
- * anything not sent by one of the owner's own addresses (`senders`, lower case).
+ * The job email inside a message: the attached original if there is one, else the
+ * forwarded text itself. Null for anything not sent by one of the owner's own
+ * addresses (`senders`, lower case).
  */
-export async function originalEmail(source, senders) {
+export async function jobEmail(source, senders) {
   const outer = await simpleParser(source);
   if (!senders.includes(outer.from?.value?.[0]?.address?.toLowerCase())) return null;
-  const attached = outer.attachments.find((a) => a.filename === ORIGINAL);
-  if (!attached) return null;
-  const mail = await simpleParser(attached.content);
+  const attached = outer.attachments.find((a) => a.filename === ORIGINAL || a.contentType === 'message/rfc822');
+  const mail = attached ? await simpleParser(attached.content) : outer;
+  const text = String(mail.text || '');
+  const subject = mail.subject || '';
   return {
     id: mail.messageId || `${mail.date?.toISOString()} ${mail.subject}`,
-    from: mail.from?.text || '',
-    subject: mail.subject || '',
+    from: attached ? mail.from?.text || '' : quotedSender(text),
+    subject: attached ? subject : subject.replace(/^(?:\s*(?:fwd?|wg):)+\s*/i, ''),
     date: (mail.date || new Date()).toISOString(),
-    text: String(mail.text || '').slice(0, 20_000),
+    text: text.slice(0, 20_000),
   };
 }
 
@@ -71,7 +76,7 @@ export function createMail(root, { user, password, senders = [], read = readMail
     const { messages, folders } = await read({ user, password }, load().folders);
     const found = [];
     for (const source of messages) {
-      const mail = await originalEmail(source, allowed);
+      const mail = await jobEmail(source, allowed);
       if (mail) found.push(mail);
     }
     const state = load(); // read again: a person may have changed something meanwhile

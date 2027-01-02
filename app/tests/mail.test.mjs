@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createMail } from '../lib/mail.mjs';
+import { createMail, jobEmail } from '../lib/mail.mjs';
 import { matchJob } from '../lib/mail-match.mjs';
 
 const rows = [
@@ -28,7 +28,7 @@ test('reads forwarded mail once, ignores other mail, and keeps the user’s choi
   const root = mkdtempSync(path.join(os.tmpdir(), 'app-mail-'));
   mkdirSync(path.join(root, 'data'));
   writeFileSync(path.join(root, 'data', 'applications.md'), '| # | Date | Company | Role | Score | Status | PDF | Report | Notes |\n|---|---|---|---|---|---|---|---|---|\n| 2 | 2027-01-01 | Acme | PM | N/A | Applied | ❌ | — | — |\n');
-  const messages = [forwarded('a@x', 'Your application'), forwarded('b@x', 'Not mine', 'stranger@else.test'), Buffer.from('From: me@gmail.test\r\nSubject: No attachment\r\n\r\nhello')];
+  const messages = [forwarded('a@x', 'Your application'), forwarded('b@x', 'Not mine', 'stranger@else.test'), Buffer.from('From: stranger@else.test\r\nSubject: Fwd: spam\r\n\r\nhello')];
   const mail = createMail(root, { user: 'u', password: 'p', senders: ['me@gmail.test', undefined], read: async () => ({ messages, folders: {} }) });
   try {
     assert.equal(await mail.check(), 1);
@@ -42,4 +42,13 @@ test('reads forwarded mail once, ignores other mail, and keeps the user’s choi
     assert.equal(await mail.check(), 0);
     assert.equal(mail.list().emails.length, 0);
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('accepts a forward made by hand, and takes the sender from its quoted header', async () => {
+  const source = Buffer.from(['From: Me <me@gmail.test>', 'Subject: Fwd: WG: Your application', 'Message-ID: <f@x>', 'Content-Type: text/plain; charset=utf-8', '',
+    '---------- Forwarded message ---------', 'Von: Acme Hiring <hr@acme.example>', 'Subject: Your application', 'To: <me@gmail.test>', '', 'Thank you for applying.'].join('\r\n'));
+  const email = await jobEmail(source, ['me@gmail.test']);
+  assert.deepEqual([email.from, email.subject], ['Acme Hiring <hr@acme.example>', 'Your application']);
+  assert.match(email.text, /Thank you/);
+  assert.equal(await jobEmail(source, ['other@gmail.test']), null);
 });
